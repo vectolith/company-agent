@@ -21,6 +21,11 @@ services:
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
 
   agent:
     build: .
@@ -29,7 +34,7 @@ services:
       postgres:
         condition: service_healthy
       ollama:
-        condition: service_started
+        condition: service_healthy
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-company_agent}
       DATABASE_SSL: "false"
@@ -37,10 +42,28 @@ services:
       COMPANY_ORGANIZATION_ID: ${COMPANY_ORGANIZATION_ID:?Set COMPANY_ORGANIZATION_ID in .env}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       OLLAMA_BASE_URL: http://ollama:11434
+      AGENT_MODEL: ${AGENT_MODEL:?Set AGENT_MODEL to an installed Ollama model}
       HOST: 0.0.0.0
       PORT: 3000
     ports:
       - "127.0.0.1:3000:3000"
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["node", "dist/src/worker.js"]
+    depends_on:
+      agent:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-company_agent}
+      DATABASE_SSL: "false"
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      OLLAMA_BASE_URL: http://ollama:11434
+      AGENT_MODEL: ${AGENT_MODEL:?Set AGENT_MODEL to an installed Ollama model}
+    volumes: []
 
 volumes:
   postgres-data:
