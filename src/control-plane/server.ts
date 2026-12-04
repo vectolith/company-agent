@@ -92,7 +92,7 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
       if (request.method === "POST" && url.pathname === "/v1/memory") {
         const memoryInput = parseMemoryInput(await readJson(request));
         if (!memoryInput) { send(response, 400, { error: "Invalid memory record" }); return; }
-        const memory = await agent.memory.remember({ organizationId: config.organizationId, ...memoryInput });
+        const memory = await agent.memory.remember({ organizationId: config.organizationId, actorId: "control-plane-operator", ...memoryInput });
         send(response, 201, { memory });
         return;
       }
@@ -150,7 +150,7 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         if (request.method === "POST" && url.pathname === "/v1/projects/" + projectId + "/memory") {
           const memoryInput = parseMemoryInput(await readJson(request));
           if (!memoryInput) { send(response, 400, { error: "Invalid memory record" }); return; }
-          const memory = await agent.memory.remember({ organizationId: config.organizationId, projectId, ...memoryInput });
+          const memory = await agent.memory.remember({ organizationId: config.organizationId, projectId, actorId: "control-plane-operator", ...memoryInput });
           send(response, 201, { memory });
           return;
         }
