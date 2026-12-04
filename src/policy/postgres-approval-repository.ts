@@ -38,18 +38,37 @@ async function audit(client: PoolClient, projectId: string, taskId: string, acto
 export class PostgresApprovalRepository implements ApprovalRepository {
   constructor(private readonly pool: Pool) {}
 
-  async request(input: { projectId: string; taskId: string; action: string; reason: string; requestedBy: string }): Promise<ApprovalRequestRecord> {
+  async request(input: { projectId: string; taskId: string; action: string; reason: string; requestedBy: string; proposal?: unknown }): Promise<ApprovalRequestRecord> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      const taskResult = await client.query<{ status: string }>(
+        "SELECT status FROM tasks WHERE id = $1 AND project_id = $2 FOR UPDATE",
+        [input.taskId, input.projectId],
+      );
+      const task = taskResult.rows[0];
+      if (!task || (task.status !== "running" && task.status !== "awaiting_approval")) {
+        throw new Error("Task is not eligible for an approval request in this project");
+      }
+      if (task.status === "running") {
+        await client.query(
+          "UPDATE tasks SET status = 'awaiting_approval', lease_owner = NULL, lease_expires_at = NULL, heartbeat_at = NULL, updated_at = now() WHERE id = $1 AND project_id = $2",
+          [input.taskId, input.projectId],
+        );
+        await audit(client, input.projectId, input.taskId, input.requestedBy, "task.awaiting_approval", { reason: input.reason });
+      }
       const result = await client.query<ApprovalRow>(
-        `INSERT INTO approval_requests (task_id, action, reason, requested_by)
-         SELECT id, $3, $4, $5 FROM tasks WHERE id = $2 AND project_id = $1 AND status = 'awaiting_approval'
-         RETURNING id, task_id, action, reason, requested_by, requested_at, decision, decided_by, decided_at`,
-        [input.projectId, input.taskId, input.action, input.reason, input.requestedBy],
+        "INSERT INTO approval_requests (task_id, action, reason, requested_by) VALUES ($1, $2, $3, $4) RETURNING id, task_id, action, reason, requested_by, requested_at, decision, decided_by, decided_at",
+        [input.taskId, input.action, input.reason, input.requestedBy],
       );
       const row = result.rows[0];
-      if (!row) throw new Error("Task not found in project scope");
+      if (!row) throw new Error("Approval request insert returned no row");
+      if (input.proposal !== undefined) {
+        await client.query(
+          "UPDATE tasks SET pending_proposal = $2::jsonb, pending_approval_id = $3 WHERE id = $1 AND project_id = $4",
+          [input.taskId, JSON.stringify(input.proposal), row.id, input.projectId],
+        );
+      }
       await audit(client, input.projectId, input.taskId, input.requestedBy, "approval.requested", { approvalId: row.id, action: input.action });
       await client.query("COMMIT");
       return mapApproval(row);
