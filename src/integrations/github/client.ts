@@ -4,6 +4,7 @@ import type { ToolRegistry } from "../../execution/tool-registry.js";
 export interface GitHubRepository { full_name: string; private: boolean; default_branch: string; html_url: string; description: string | null; }
 export interface GitHubIssue { number: number; title: string; state: string; html_url: string; updated_at: string; pull_request?: unknown; }
 export interface GitHubPullRequest { number: number; title: string; state: string; html_url: string; updated_at: string; draft: boolean; head: { ref: string }; base: { ref: string }; }
+export interface GitHubFile { path: string; sha: string; content: string; html_url: string; size: number; }
 
 export interface GitHubClientOptions { token?: string; timeoutMilliseconds?: number; fetchImplementation?: typeof fetch; }
 
@@ -27,6 +28,13 @@ export class GitHubClient {
   repository(owner: string, name: string): Promise<GitHubRepository> { return this.request("/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name)); }
   issues(owner: string, name: string, limit = 30): Promise<GitHubIssue[]> { return this.request("/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/issues?state=all&per_page=" + Math.max(1, Math.min(100, Math.floor(limit)))); }
   pullRequests(owner: string, name: string, limit = 30): Promise<GitHubPullRequest[]> { return this.request("/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/pulls?state=all&per_page=" + Math.max(1, Math.min(100, Math.floor(limit)))); }
+  async file(owner: string, name: string, path: string, ref = "HEAD"): Promise<GitHubFile> {
+    const safePath = path.split("/").map(encodeURIComponent).join("/");
+    const result = await this.request<{ type?: string; path?: string; sha?: string; size?: number; content?: string; encoding?: string; html_url?: string }>("/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/contents/" + safePath + "?ref=" + encodeURIComponent(ref));
+    if (result.type !== "file" || result.encoding !== "base64" || typeof result.content !== "string" || typeof result.sha !== "string") throw new Error("GitHub path is not a readable regular file");
+    if ((result.size ?? 0) > 100_000) throw new Error("GitHub file exceeds the 100 KiB read limit");
+    return { path: result.path ?? path, sha: result.sha, content: Buffer.from(result.content.replace(/\\n/g, ""), "base64").toString("utf8"), html_url: result.html_url ?? "", size: result.size ?? 0 };
+  }
 }
 
 export function parseGitHubRepositoryUrl(value: string): { owner: string; name: string } {
