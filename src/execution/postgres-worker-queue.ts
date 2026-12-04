@@ -90,8 +90,8 @@ export class PostgresWorkerQueue implements WorkerQueue {
       if (!row) throw new Error("Task lease lost or task is not running");
       await client.query(
         `INSERT INTO audit_events (organization_id, project_id, task_id, actor_id, event_type, outcome, details)
-         SELECT organization_id, $1, $2, $3, 'task.' || $4, 'succeeded', $5::jsonb FROM projects WHERE id = $1`,
-        [row.project_id, row.id, workerId, status, JSON.stringify({ error })],
+         SELECT organization_id, $1, $2, $3, 'task.' || $4, $6, $5::jsonb FROM projects WHERE id = $1`,
+        [row.project_id, row.id, workerId, status, JSON.stringify({ error }), status],
       );
       await client.query("COMMIT");
       return mapTask(row);
