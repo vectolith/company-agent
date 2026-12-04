@@ -24,5 +24,5 @@ test("creates an organization and retrieves it", async () => {
 
 test("rejects blank organization names", async () => {
   const service = new OrganizationService(new MemoryOrganizationRepository());
-  assert.throws(() => service.create("  "), /Organization name is required/);
+  await assert.rejects(service.create("  "), /Organization name is required/);
 });
