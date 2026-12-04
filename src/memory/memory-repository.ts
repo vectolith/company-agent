@@ -15,6 +15,7 @@ export interface MemoryRecord {
 export interface CreateMemoryInput {
   organizationId: string;
   projectId?: string | null;
+  actorId?: string;
   recordType: MemoryRecordType;
   content: string;
   sourceRef?: string;
