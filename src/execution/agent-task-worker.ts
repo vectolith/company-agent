@@ -65,7 +65,6 @@ export class AgentTaskWorker {
       };
       const objective = typeof work.input.objective === "string" ? work.input.objective : task.title;
       const observations: AgentObservation[] = [];
-      let resumedProposal: AgentProposal | undefined;
 
       if (work.pendingProposal !== undefined || work.pendingApprovalId !== undefined) {
         if (!isAgentProposal(work.pendingProposal) || !work.pendingApprovalId ||
@@ -73,19 +72,22 @@ export class AgentTaskWorker {
             work.pendingProposal.organizationId !== work.organizationId) {
           throw new Error("Persisted approval proposal is incomplete or outside the claimed task scope");
         }
-        resumedProposal = work.pendingProposal;
-        observations.push(...(resumedProposal.observations ?? []).slice(-5));
+        const savedProposal = work.pendingProposal;
+        observations.push(...(savedProposal.observations ?? []).slice(-5));
         if (leaseLost) throw new Error("Worker lease lost before approved execution");
         const result = await this.runtime.executeApproved({
-          proposal: resumedProposal,
+          proposal: savedProposal,
           principal,
           approvalId: work.pendingApprovalId,
         });
         observations.push({ tool: result.tool, output: boundObservation(result.output) });
-        resumedProposal = undefined;
+        if (observations.length >= 5) {
+          await this.queue.complete(task.id, this.options.workerId, { status: "step_limit_reached", observations, stepsCompleted: observations.length });
+          return true;
+        }
       }
 
-      for (let step = 0; step < 5; step += 1) {
+      for (let step = observations.length; step < 5; step += 1) {
         if (leaseLost) throw new Error("Worker lease lost; refusing further tool execution");
         const proposal = await this.runtime.propose({
           organizationId: work.organizationId,
