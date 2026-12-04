@@ -40,6 +40,7 @@ export class OllamaProvider implements ModelProvider {
         options: {
           ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
           ...(request.maxOutputTokens !== undefined ? { num_predict: request.maxOutputTokens } : {}),
+          ...(request.contextWindow !== undefined ? { num_ctx: Math.max(2_048, Math.min(32_768, Math.floor(request.contextWindow))) } : {}),
         },
       }),
     });
