@@ -51,6 +51,8 @@ services:
   worker:
     build: .
     restart: unless-stopped
+    healthcheck:
+      disable: true
     command: ["node", "dist/src/worker.js"]
     depends_on:
       agent:
