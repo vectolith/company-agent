@@ -72,4 +72,4 @@ Copy `.env.example` to `.env`, set a strong `CONTROL_PLANE_TOKEN` (at least 32 c
 
 The current control plane is read-only and protected by a static bearer token. GitHub integration is read-only and restricted to repositories registered to a project. Durable approval verification binds approvals to the exact tool and argument digest. These controls do not yet constitute a production sandbox or a complete autonomous worker. Do not enable unattended write operations. Production release remains blocked pending green PostgreSQL-backed CI, container build verification, external security review, backup/restore rehearsal, operational monitoring, and end-to-end task execution tests.
 
-See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md) and [Roadmap](docs/ROADMAP.md).
+See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md), [Operations](docs/OPERATIONS.md) and [Roadmap](docs/ROADMAP.md).
