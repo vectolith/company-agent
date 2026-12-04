@@ -86,14 +86,14 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       await client.query("BEGIN");
       const result = await client.query<ApprovalRow>(
         `UPDATE approval_requests ar SET decision = $3, decided_by = $4, decided_at = now()
-         FROM tasks t WHERE ar.id = $2 AND ar.task_id = t.id AND t.project_id = $1 AND ar.decision IS NULL
+         FROM tasks t WHERE ar.id = $2 AND ar.task_id = t.id AND t.project_id = $1 AND ar.decision IS NULL AND (t.pending_approval_id IS NULL OR t.pending_approval_id = ar.id)
          RETURNING ar.id, ar.task_id, ar.action, ar.reason, ar.requested_by, ar.requested_at, ar.decision, ar.decided_by, ar.decided_at`,
         [input.projectId, input.approvalId, input.decision, input.decidedBy],
       );
       const row = result.rows[0];
       if (!row) throw new Error("Approval not found, outside project scope, or already decided");
       const taskUpdate = await client.query(
-        "UPDATE tasks SET status = $2, updated_at = now(), finished_at = CASE WHEN $2 = 'cancelled' THEN now() ELSE NULL END WHERE id = $1 AND project_id = $3 AND status = 'awaiting_approval'",
+        "UPDATE tasks SET status = $2, updated_at = now(), finished_at = CASE WHEN $2 = 'cancelled' THEN now() ELSE NULL END, pending_proposal = CASE WHEN $2 = 'cancelled' THEN NULL ELSE pending_proposal END, pending_approval_id = CASE WHEN $2 = 'cancelled' THEN NULL ELSE pending_approval_id END WHERE id = $1 AND project_id = $3 AND status = 'awaiting_approval'",
         [row.task_id, input.decision === "approved" ? "queued" : "cancelled", input.projectId],
       );
       if (!taskUpdate.rowCount) throw new Error("Approval decision could not resume the task in its current state");
@@ -110,7 +110,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
 
   async isApprovedForAction(projectId: string, approvalId: string, action: string): Promise<boolean> {
     const result = await this.pool.query(
-      "SELECT 1 FROM approval_requests ar JOIN tasks t ON t.id = ar.task_id WHERE ar.id = $1 AND t.project_id = $2 AND ar.action = $3 AND ar.decision = 'approved'",
+      "SELECT 1 FROM approval_requests ar JOIN tasks t ON t.id = ar.task_id WHERE ar.id = $1 AND t.project_id = $2 AND ar.action = $3 AND ar.decision = 'approved' AND (t.pending_approval_id IS NULL OR t.pending_approval_id = ar.id)",
       [approvalId, projectId, action],
     );
     return result.rowCount === 1;
