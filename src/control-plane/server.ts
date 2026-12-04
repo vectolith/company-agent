@@ -118,7 +118,7 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         send(response, 201, { project });
         return;
       }
-      const projectMatch = /^\/v1\/projects\/([0-9a-f-]{36})(?:\/(tasks|approvals)(?:\/([0-9a-f-]{36}))?)?$/.exec(url.pathname);
+      const projectMatch = /^\/v1\/projects\/([0-9a-f-]{36})(?:\/(tasks|approvals|memory)(?:\/([0-9a-f-]{36}))?)?$/.exec(url.pathname);
       if (projectMatch && !UUID.test(projectMatch[1]!)) {
         send(response, 400, { error: "Invalid project ID" });
         return;
