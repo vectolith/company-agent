@@ -44,9 +44,9 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       await client.query("BEGIN");
       const result = await client.query<ApprovalRow>(
         `INSERT INTO approval_requests (task_id, action, reason, requested_by)
-         SELECT id, $4, $5, $6 FROM tasks WHERE id = $2 AND project_id = $1
+         SELECT id, $3, $4, $5 FROM tasks WHERE id = $2 AND project_id = $1
          RETURNING id, task_id, action, reason, requested_by, requested_at, decision, decided_by, decided_at`,
-        [input.projectId, input.taskId, null, input.action, input.reason, input.requestedBy],
+        [input.projectId, input.taskId, input.action, input.reason, input.requestedBy],
       );
       const row = result.rows[0];
       if (!row) throw new Error("Task not found in project scope");
