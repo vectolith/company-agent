@@ -1,0 +1,17 @@
+{
+  "name": "@vectolith/company-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Central company intelligence and controlled execution platform",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}
