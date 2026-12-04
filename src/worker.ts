@@ -7,7 +7,7 @@ const modelName = process.env.AGENT_MODEL;
 if (!modelName) throw new Error("AGENT_MODEL must name an installed local Ollama model");
 const agent = createCompanyAgentFromEnvironment();
 const workerId = "company-agent-" + randomUUID();
-const worker = new AgentTaskWorker(agent.workers, agent.tasks, agent.runtime, agent.tools, agent.approvals, { workerId, modelName });
+const worker = new AgentTaskWorker(agent.workers, agent.tasks, agent.runtime, agent.tools, agent.approvals, { workerId, modelName, logger: (entry) => process.stdout.write(JSON.stringify(entry) + "\n") });
 let stopping = false;
 let lastRecovery = 0;
 
