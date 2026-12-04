@@ -22,7 +22,8 @@ export interface CompanyAgent {
   workers: WorkerQueue;
   memory: MemoryService;
   context: ContextAssembler;
-  approvals: ApprovalService;\n  models: { local: OllamaProvider };
+  approvals: ApprovalService;
+  models: { local: OllamaProvider };
   close(): Promise<void>;
 }
 
@@ -35,7 +36,8 @@ export function createCompanyAgent(pool: Pool): CompanyAgent {
     workers: new PostgresWorkerQueue(pool),
     memory,
     context: new ContextAssembler(memory),
-    approvals: new ApprovalService(new PostgresApprovalRepository(pool)),\n    models: { local: new OllamaProvider({ baseUrl: process.env.OLLAMA_BASE_URL }) },
+    approvals: new ApprovalService(new PostgresApprovalRepository(pool)),
+    models: { local: new OllamaProvider({ baseUrl: process.env.OLLAMA_BASE_URL }) },
     close: () => pool.end(),
   };
 }
