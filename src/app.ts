@@ -13,6 +13,7 @@ import { PostgresProjectRepository } from "./registry/postgres-project-repositor
 import { ProjectService } from "./registry/project-service.js";
 import { PostgresApprovalRepository } from "./policy/postgres-approval-repository.js";
 import { ApprovalService } from "./policy/approval-service.js";
+import { OllamaProvider } from "./models/ollama-provider.js";
 
 export interface CompanyAgent {
   organizations: OrganizationService;
@@ -21,7 +22,7 @@ export interface CompanyAgent {
   workers: WorkerQueue;
   memory: MemoryService;
   context: ContextAssembler;
-  approvals: ApprovalService;
+  approvals: ApprovalService;\n  models: { local: OllamaProvider };
   close(): Promise<void>;
 }
 
@@ -34,7 +35,7 @@ export function createCompanyAgent(pool: Pool): CompanyAgent {
     workers: new PostgresWorkerQueue(pool),
     memory,
     context: new ContextAssembler(memory),
-    approvals: new ApprovalService(new PostgresApprovalRepository(pool)),
+    approvals: new ApprovalService(new PostgresApprovalRepository(pool)),\n    models: { local: new OllamaProvider({ baseUrl: process.env.OLLAMA_BASE_URL }) },
     close: () => pool.end(),
   };
 }
