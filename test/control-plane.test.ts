@@ -29,9 +29,17 @@ test("protects project data with constant-time bearer authentication", async () 
     const health = await fetch(base + "/health");
     assert.equal(health.status, 200);
     const headers = { authorization: "Bearer " + token, "content-type": "application/json" };
+    const companyMemory = await fetch(base + "/v1/memory", { headers: { authorization: "Bearer " + token } });
+    assert.equal(companyMemory.status, 200);
+    const companyMemoryWrite = await fetch(base + "/v1/memory", { method: "POST", headers, body: JSON.stringify({ recordType: "decision", content: "Use PostgreSQL" }) });
+    assert.equal(companyMemoryWrite.status, 201);
     const projectCreate = await fetch(base + "/v1/projects", { method: "POST", headers, body: JSON.stringify({ name: "Vectolith Core", repositoryUrls: ["https://github.com/vectolith/company-agent"] }) });
     assert.equal(projectCreate.status, 201);
     const projectId = "123e4567-e89b-42d3-a456-426614174000";
+    const projectMemory = await fetch(base + "/v1/projects/" + projectId + "/memory", { method: "POST", headers, body: JSON.stringify({ recordType: "fact", content: "This project uses TypeScript" }) });
+    assert.equal(projectMemory.status, 201);
+    const projectMemoryRead = await fetch(base + "/v1/projects/" + projectId + "/memory", { headers: { authorization: "Bearer " + token } });
+    assert.equal(projectMemoryRead.status, 200);
     const created = await fetch(base + "/v1/projects/" + projectId + "/tasks", { method: "POST", headers: { ...headers, "idempotency-key": "task-once" }, body: JSON.stringify({ title: "Review repository", objective: "Inspect open issues" }) });
     assert.equal(created.status, 202);
     const taskDetails = await fetch(base + "/v1/projects/" + projectId + "/tasks/123e4567-e89b-42d3-a456-426614174002", { headers: { authorization: "Bearer " + token } });
