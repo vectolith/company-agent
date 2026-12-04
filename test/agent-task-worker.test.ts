@@ -14,7 +14,7 @@ test("worker claims a durable task, plans with project scope and completes a low
   let received: Record<string, unknown> | undefined;
   const runtime = { propose: async (input: Record<string, unknown>) => { received = input; return proposal("github.issues.list"); }, executeProposed: async () => ({ tool: "github.issues.list", output: [{ number: 1 }], durationMilliseconds: 5 }) } as never;
   const tools = { describe: () => [{ capability: "github:read" }] } as never;
-  const worker = new AgentTaskWorker(queue, tasks, runtime, tools, { workerId: "worker-1", modelName: "local-model" });
+  const worker = new AgentTaskWorker(queue, tasks, runtime, tools, { request: async () => ({ id: "approval-1" }) } as never, { workerId: "worker-1", modelName: "local-model" });
   assert.equal(await worker.processOne(), true);
   assert.equal(failed, "");
   assert.equal(received?.organizationId, "org-1");
@@ -27,7 +27,7 @@ test("worker records no-action proposals without invoking a tool", async () => {
   const queue = { claimNext: async () => task(), complete: async (_id: string, _worker: string, output: Record<string, unknown>) => { completed = output; return task(); }, fail: async () => task() } as never;
   const tasks = { getExecutionInput: async () => ({ organizationId: "org-1", input: {} }) } as never;
   const runtime = { propose: async () => ({ ...proposal("no_action"), proposal: { tool: "no_action", arguments: null, reason: "Insufficient context" } }), executeProposed: async () => { throw new Error("must not execute"); } } as never;
-  const worker = new AgentTaskWorker(queue, tasks, runtime, { describe: () => [] } as never, { workerId: "worker-1", modelName: "local-model" });
+  const worker = new AgentTaskWorker(queue, tasks, runtime, { describe: () => [] } as never, { request: async () => ({ id: "approval-1" }) } as never, { workerId: "worker-1", modelName: "local-model" });
   await worker.processOne();
   assert.equal(completed?.status, "no_action");
 });
