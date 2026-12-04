@@ -54,7 +54,10 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
       const attempts = failedAuth.get(remote);
       if (attempts && attempts.resetAt <= now) failedAuth.delete(remote);
       const current = failedAuth.get(remote);
-      if (current && current.count >= 10) { send(response, 429, { error: "Too many authentication attempts" }); return; }
+      if (current && current.count >= 10) {
+        send(response, 429, { error: "Too many authentication attempts" });
+        return;
+      }
       if (!authorized(request, config.bearerToken)) {
         const state = current ?? { count: 0, resetAt: now + 60_000 };
         state.count += 1;
@@ -69,36 +72,69 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         return;
       }
       const projectMatch = /^\/v1\/projects\/([0-9a-f-]{36})(?:\/(tasks|approvals)(?:\/([0-9a-f-]{36}))?)?$/.exec(url.pathname);
-      if (projectMatch && !UUID.test(projectMatch[1]!)) { send(response, 400, { error: "Invalid project ID" }); return; }
+      if (projectMatch && !UUID.test(projectMatch[1]!)) {
+        send(response, 400, { error: "Invalid project ID" });
+        return;
+      }
       if (projectMatch) {
         const projectId = projectMatch[1]!;
         const project = await agent.projects.get(config.organizationId, projectId);
-        if (!project) { send(response, 404, { error: "Project not found" }); return; }
+        if (!project) {
+          send(response, 404, { error: "Project not found" });
+          return;
+        }
         const resource = projectMatch[2];
-        if (request.method === "GET" && resource === "tasks") {
+        const nestedId = projectMatch[3];
+        if (request.method === "GET" && resource === "tasks" && !nestedId) {
           send(response, 200, { tasks: await agent.tasks.list(project.id, 100) });
           return;
         }
-        if (request.method === "POST" && resource === "tasks") {
+        if (request.method === "POST" && resource === "tasks" && !nestedId) {
           const body = await readJson(request);
-          if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 240) { send(response, 400, { error: "title must be 1–240 characters" }); return; }
+          if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 240) {
+            send(response, 400, { error: "title must be 1–240 characters" });
+            return;
+          }
           const objective = typeof body.objective === "string" ? body.objective.trim() : body.title.trim();
-          if (!objective || objective.length > 12_000) { send(response, 400, { error: "objective must be 1–12000 characters" }); return; }
+          if (!objective || objective.length > 12_000) {
+            send(response, 400, { error: "objective must be 1–12000 characters" });
+            return;
+          }
           const key = request.headers["idempotency-key"];
-        const approvalMatch = /^\/v1\/projects\/[0-9a-f-]{36}\/approvals\/([0-9a-f-]{36})$/.exec(url.pathname);
-          const task = await agent.tasks.create({ projectId, title: body.title.trim(), description: objective, input: { objective }, ...(key ? { idempotencyKey: key } : {}) });
+          if (Array.isArray(key) || (key && (key.length > 200 || !/^[a-zA-Z0-9._:-]+$/.test(key)))) {
+            send(response, 400, { error: "Invalid Idempotency-Key" });
+            return;
+          }
+          const task = await agent.tasks.create({
+            projectId,
+            title: body.title.trim(),
+            description: objective,
+            input: { objective },
+            ...(key ? { idempotencyKey: key } : {}),
+          });
           send(response, 202, { task });
           return;
         }
-        if (request.method === "GET" && resource === "approvals") {
+        if (request.method === "GET" && resource === "approvals" && !nestedId) {
           send(response, 200, { approvals: await agent.approvals.listPending(project.id) });
           return;
         }
-        if (request.method === "POST" && resource === "approvals" && projectMatch[3]) {
-          if (!UUID.test(projectMatch[3])) { send(response, 400, { error: "Invalid approval ID" }); return; }
+        if (request.method === "POST" && resource === "approvals" && nestedId) {
+          if (!UUID.test(nestedId)) {
+            send(response, 400, { error: "Invalid approval ID" });
+            return;
+          }
           const body = await readJson(request);
-          if (body.decision !== "approved" && body.decision !== "rejected") { send(response, 400, { error: "decision must be approved or rejected" }); return; }
-          const approval = await agent.approvals.decide({ projectId, approvalId: projectMatch[3], decision: body.decision, decidedBy: "control-plane-operator" });
+          if (body.decision !== "approved" && body.decision !== "rejected") {
+            send(response, 400, { error: "decision must be approved or rejected" });
+            return;
+          }
+          const approval = await agent.approvals.decide({
+            projectId,
+            approvalId: nestedId,
+            decision: body.decision,
+            decidedBy: "control-plane-operator",
+          });
           send(response, 200, { approval });
           return;
         }
