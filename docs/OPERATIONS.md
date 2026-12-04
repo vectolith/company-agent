@@ -18,13 +18,13 @@ The Compose deployment is a self-hosted baseline, not a managed high-availabilit
 
 Create a PostgreSQL custom-format backup with:
 
-    scripts/backup.sh
+    bash scripts/backup.sh
 
 The script creates a private backup file under backups/ and refuses to overwrite an existing file. Copy backups to a separate encrypted storage location. A backup stored only on the same host is not disaster recovery.
 
 Restore only after verifying the target environment and backup:
 
-    CONFIRM_RESTORE=YES scripts/restore.sh backups/company-agent-YYYYMMDDTHHMMSSZ.dump
+    CONFIRM_RESTORE=YES bash scripts/restore.sh backups/company-agent-YYYYMMDDTHHMMSSZ.dump
 
 A restore replaces database objects. Perform a restore rehearsal in an isolated environment before relying on a backup. Back up the Ollama volume separately if model cache preservation is required.
 
