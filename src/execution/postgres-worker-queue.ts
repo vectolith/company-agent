@@ -81,8 +81,10 @@ export class PostgresWorkerQueue implements WorkerQueue {
     try {
       await client.query("BEGIN");
       const result = await client.query<TaskRow>(
-        `UPDATE tasks SET status = $3, output = $4::jsonb, last_error = $5,
-           finished_at = now(), lease_owner = NULL, lease_expires_at = NULL, updated_at = now()
+        `UPDATE tasks SET status = CASE WHEN $3 = 'failed' AND attempt < max_attempts THEN 'queued' ELSE $3 END,
+           output = $4::jsonb, last_error = $5,
+           finished_at = CASE WHEN $3 = 'failed' AND attempt < max_attempts THEN NULL ELSE now() END,
+           lease_owner = NULL, lease_expires_at = NULL, updated_at = now()
          WHERE id = $1 AND lease_owner = $2 AND status = 'running' AND lease_expires_at > now()
          RETURNING id, project_id, title, status, created_at, updated_at`,
         [taskId, workerId, status, JSON.stringify(output), error],
@@ -91,8 +93,9 @@ export class PostgresWorkerQueue implements WorkerQueue {
       if (!row) throw new Error("Task lease lost or task is not running");
       await client.query(
         `INSERT INTO audit_events (organization_id, project_id, task_id, actor_id, event_type, outcome, details)
-         SELECT organization_id, $1, $2, $3, 'task.' || $4, $6, $5::jsonb FROM projects WHERE id = $1`,
-        [row.project_id, row.id, workerId, status, JSON.stringify({ error }), status],
+         SELECT organization_id, $1, $2, $3, CASE WHEN $4 = 'failed' AND $6 = 'queued' THEN 'task.attempt_failed' ELSE 'task.' || $4 END,
+         CASE WHEN $6 = 'queued' THEN 'retrying' ELSE $4 END, $5::jsonb FROM projects WHERE id = $1`,
+        [row.project_id, row.id, workerId, status, JSON.stringify({ error }), row.status],
       );
       await client.query("COMMIT");
       return mapTask(row);
