@@ -46,6 +46,10 @@ export class PostgresProjectRepository implements ProjectRepository {
           [row.id, url],
         );
       }
+      await client.query(
+        "INSERT INTO audit_events (organization_id, project_id, actor_id, event_type, outcome, details) VALUES ($1, $2, $3, 'project.created', 'success', $4::jsonb)",
+        [input.organizationId, row.id, input.actorId ?? "system", JSON.stringify({ projectName: input.name.trim(), repositoryCount: urls.length })],
+      );
       await client.query("COMMIT");
       return mapProject(row, urls);
     } catch (error) {
