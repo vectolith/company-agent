@@ -54,7 +54,7 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         send(response, 200, { projects: await agent.projects.list(config.organizationId) });
         return;
       }
-      const projectMatch = /^\\/v1\\/projects\\/([0-9a-f-]{36})(?:\\/(tasks|approvals))?$/.exec(url.pathname);
+      const projectMatch = /^\\/v1\\/projects\\/([0-9a-f-]{36})(?:\\/(tasks|approvals)(?:\\/([0-9a-f-]{36}))?)?$/.exec(url.pathname);
       if (projectMatch && !UUID.test(projectMatch[1]!)) { send(response, 400, { error: "Invalid project ID" }); return; }
       if (projectMatch) {
         const projectId = projectMatch[1]!;
@@ -80,12 +80,11 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
           send(response, 200, { approvals: await agent.approvals.listPending(project.id) });
           return;
         }
-        const approvalMatch = /^\\/v1\\/projects\\/[0-9a-f-]{36}\\/approvals\\/([0-9a-f-]{36})$/.exec(url.pathname);
-        if (request.method === "POST" && approvalMatch) {
-          if (!UUID.test(approvalMatch[1]!)) { send(response, 400, { error: "Invalid approval ID" }); return; }
+        if (request.method === "POST" && resource === "approvals" && projectMatch[3]) {
+          if (!UUID.test(projectMatch[3])) { send(response, 400, { error: "Invalid approval ID" }); return; }
           const body = await readJson(request);
           if (body.decision !== "approved" && body.decision !== "rejected") { send(response, 400, { error: "decision must be approved or rejected" }); return; }
-          const approval = await agent.approvals.decide({ projectId, approvalId: approvalMatch[1]!, decision: body.decision, decidedBy: "control-plane-operator" });
+          const approval = await agent.approvals.decide({ projectId, approvalId: projectMatch[3], decision: body.decision, decidedBy: "control-plane-operator" });
           send(response, 200, { approval });
           return;
         }
