@@ -64,7 +64,7 @@ export class PostgresTaskRepository implements TaskRepository {
       }
       if (!row) throw new Error("Task could not be created; idempotency key may belong to another project");
       if (result.rows[0]) {
-        await appendAudit(client, input.projectId, row.id, "system", "task.created", "succeeded", { title: row.title });
+        await appendAudit(client, input.projectId, row.id, input.actorId ?? "system", "task.created", "succeeded", { title: row.title });
       }
       await client.query("COMMIT");
       return mapTask(row);
