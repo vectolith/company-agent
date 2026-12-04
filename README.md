@@ -32,11 +32,11 @@ A standalone, persistent company intelligence and execution platform. One agent 
 src/
   db/           PostgreSQL connection
   domain/       Shared domain contracts
-  execution/    Task state machine, leased workers, tool registry and persistence
+  execution/    Task state machine, leased workers, task processor, tool registry and persistence
   memory/       Scoped memory services and persistence
   policy/       Authorization and approval workflow
   registry/     Organization and project registry
-  control-plane/ Authenticated read-only HTTP API
+  control-plane/ Authenticated HTTP API
   integrations/github/ Read-only project-scoped GitHub adapters
   app.ts        Application service composition
   health.ts     Database health probe
@@ -70,6 +70,6 @@ Copy `.env.example` to `.env`, set a strong `CONTROL_PLANE_TOKEN` (at least 32 c
 
 ## Not yet production-ready
 
-The current control plane is read-only and protected by a static bearer token. GitHub integration is read-only and restricted to repositories registered to a project. Durable approval verification binds approvals to the exact tool and argument digest. These controls do not yet constitute a production sandbox or a complete autonomous worker. Do not enable unattended write operations. Production release remains blocked pending green PostgreSQL-backed CI, container build verification, external security review, backup/restore rehearsal, operational monitoring, and end-to-end task execution tests.
+The control plane is protected by a static bearer token and supports project-scoped task submission, task listing and approval decisions. A separate worker uses a configured local Ollama model and can execute only registered low-risk tools; elevated-risk tools fail closed. GitHub integration is read-only and restricted to repositories registered to a project. This is not yet a production sandbox or a complete autonomous engineering agent. Do not enable unattended write operations. Production release remains blocked pending repeatable CI, external security review, backup/restore rehearsal, operational monitoring, worker fault-injection tests and end-to-end task execution tests.
 
 See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md), [Operations](docs/OPERATIONS.md) and [Roadmap](docs/ROADMAP.md).
