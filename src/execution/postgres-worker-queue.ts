@@ -83,6 +83,8 @@ export class PostgresWorkerQueue implements WorkerQueue {
       const result = await client.query<TaskRow>(
         `UPDATE tasks SET status = CASE WHEN $3 = 'failed' AND attempt < max_attempts THEN 'queued' ELSE $3 END,
            output = $4::jsonb, last_error = $5,
+           pending_proposal = CASE WHEN $3 = 'succeeded' THEN NULL ELSE pending_proposal END,
+           pending_approval_id = CASE WHEN $3 = 'succeeded' THEN NULL ELSE pending_approval_id END,
            finished_at = CASE WHEN $3 = 'failed' AND attempt < max_attempts THEN NULL ELSE now() END,
            lease_owner = NULL, lease_expires_at = NULL, updated_at = now()
          WHERE id = $1 AND lease_owner = $2 AND status = 'running' AND lease_expires_at > now()
