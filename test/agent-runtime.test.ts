@@ -55,7 +55,7 @@ test("rejects malformed model proposals", async () => {
   } as unknown as ContextAssembler;
   await assert.rejects(
     new AgentRuntime(model, context, new ToolRegistry(), { isApprovedForAction: async () => false } as never).propose({
-      organizationId: "org-1", projectId: "project-1", principal,
+      organizationId: "org-1", projectId: "project-1", taskId: "task-1", principal,
       modelName: "local-model", objective: "Do something",
     }),
     /JSON action object/,
