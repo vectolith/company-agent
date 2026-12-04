@@ -37,5 +37,6 @@ jobs:
       - run: npm run migrate
       - run: npm run check
       - run: npm run build
+      - run: docker build -t vectolith/company-agent:ci .
       - name: Verify migrations are idempotent
         run: npm run migrate
