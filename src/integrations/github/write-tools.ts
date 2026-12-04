@@ -18,6 +18,13 @@ function safeRef(value: unknown): value is string {
     /^[A-Za-z0-9._/-]+$/.test(value);
 }
 
+function isSensitivePath(path: string): boolean {
+  const parts = path.toLowerCase().split("/");
+  const name = parts.at(-1) ?? "";
+  return parts.some((part) => part === ".env" || part.startsWith(".env.") || part === ".ssh" || part === "secrets" || part === ".npmrc" || part === ".pypirc") ||
+    /\\.(pem|key|p12|pfx)$/.test(name) || name === "id_rsa" || name === "id_ed25519";
+}
+
 function validatePullRequestInput(value: unknown): value is PullRequestInput {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const item = value as Record<string, unknown>;
@@ -32,7 +39,7 @@ function validatePullRequestInput(value: unknown): value is PullRequestInput {
     const change = raw as Record<string, unknown>;
     if (typeof change.path !== "string" || !change.path || change.path.length > 240 ||
         change.path.startsWith("/") || change.path.includes("\\") ||
-        change.path.split("/").some((part) => !part || part === "." || part === "..") ||
+        change.path.split("/").some((part) => !part || part === "." || part === "..") || isSensitivePath(change.path) ||
         typeof change.content !== "string" || change.content.length > 100_000 ||
         (change.message !== undefined && (typeof change.message !== "string" || change.message.length > 200)) ||
         paths.has(change.path)) return false;
