@@ -14,6 +14,10 @@ import { ProjectService } from "./registry/project-service.js";
 import { PostgresApprovalRepository } from "./policy/postgres-approval-repository.js";
 import { ApprovalService } from "./policy/approval-service.js";
 import { OllamaProvider } from "./models/ollama-provider.js";
+import { ToolRegistry } from "./execution/tool-registry.js";
+import { AgentRuntime } from "./intelligence/agent-runtime.js";
+import { GitHubClient } from "./integrations/github/client.js";
+import { registerGitHubReadTools } from "./integrations/github/project-tools.js";
 
 export interface CompanyAgent {
   organizations: OrganizationService;
@@ -24,21 +28,30 @@ export interface CompanyAgent {
   context: ContextAssembler;
   approvals: ApprovalService;
   models: { local: OllamaProvider };
+  tools: ToolRegistry;
+  runtime: AgentRuntime;
   close(): Promise<void>;
 }
 
 export function createCompanyAgent(pool: Pool): CompanyAgent {
   const memory = new MemoryService(new PostgresMemoryRepository(pool));
   const projects = new ProjectService(new PostgresProjectRepository(pool));
+  const models = { local: new OllamaProvider({ baseUrl: process.env.OLLAMA_BASE_URL }) };
+  const tools = new ToolRegistry();
+  registerGitHubReadTools({ registry: tools, projects, client: new GitHubClient({ token: process.env.GITHUB_TOKEN }) });
+  const context = new ContextAssembler(memory, projects);
+  const runtime = new AgentRuntime(models.local, context, tools);
   return {
     organizations: new OrganizationService(new PostgresOrganizationRepository(pool)),
     projects,
     tasks: new TaskService(new PostgresTaskRepository(pool)),
     workers: new PostgresWorkerQueue(pool),
     memory,
-    context: new ContextAssembler(memory, projects),
+    context,
     approvals: new ApprovalService(new PostgresApprovalRepository(pool)),
-    models: { local: new OllamaProvider({ baseUrl: process.env.OLLAMA_BASE_URL }) },
+    models,
+    tools,
+    runtime,
     close: () => pool.end(),
   };
 }
