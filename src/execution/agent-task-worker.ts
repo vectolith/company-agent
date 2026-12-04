@@ -23,11 +23,11 @@ function isAgentProposal(value: unknown): value is AgentProposal {
 
 function redactSensitiveValue(value: unknown): unknown {
   if (typeof value === "string") return value
-    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
-    .replace(/\\bgithub_pat_[A-Za-z0-9_]{20,}\\b/g, "[REDACTED GITHUB TOKEN]")
-    .replace(/\\bgh[pousr]_[A-Za-z0-9_]{20,}\\b/g, "[REDACTED GITHUB TOKEN]")
-    .replace(/\\bAKIA[0-9A-Z]{16}\\b/g, "[REDACTED AWS KEY]")
-    .replace(/\\bxox[baprs]-[A-Za-z0-9-]{20,}\\b/g, "[REDACTED SLACK TOKEN]");
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
+    .replace(/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, "[REDACTED GITHUB TOKEN]")
+    .replace(/\bgh[pousr]_[A-Za-z0-9_]{20,}\b/g, "[REDACTED GITHUB TOKEN]")
+    .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED AWS KEY]")
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{20,}\b/g, "[REDACTED SLACK TOKEN]");
   if (Array.isArray(value)) return value.map(redactSensitiveValue);
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, redactSensitiveValue(item)]));
   return value;
