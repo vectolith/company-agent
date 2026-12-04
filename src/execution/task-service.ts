@@ -1,5 +1,6 @@
 import type { Task, TaskStatus } from "../domain/types.js";
 import type { CreateTaskInput, TaskRepository } from "./task-repository.js";
+import { canTransition } from "./state-machine.js";
 import { validateCreateTask } from "./task-repository.js";
 
 export class TaskService {
@@ -29,6 +30,7 @@ export class TaskService {
     details?: Record<string, unknown>;
   }): Promise<Task> {
     if (!input.actorId.trim()) throw new Error("actorId is required");
+    if (!canTransition(input.from, input.to)) throw new Error(`Invalid task transition: ${input.from} -> ${input.to}`);
     return this.repository.transition(input);
   }
 }
