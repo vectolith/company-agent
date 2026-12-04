@@ -31,15 +31,18 @@ test("model proposes a tool action but execution remains approval-gated", async 
       typeof value === "object" && value !== null && typeof (value as { key?: unknown }).key === "string",
     execute: async () => { executions += 1; return { ok: true }; },
   });
-  const runtime = new AgentRuntime(model, context, tools);
+  let approved = false;
+  const approvals = { isApprovedForAction: async (_projectId: string, _approvalId: string, _action: string) => approved } as never;
+  const runtime = new AgentRuntime(model, context, tools, approvals);
   const proposal = await runtime.propose({
     organizationId: "org-1", projectId: "project-1", principal,
     modelName: "local-model", objective: "Read the README",
   });
   assert.equal(executions, 0);
-  await assert.rejects(runtime.executeApproved({ proposal, principal }), /Explicit approval required/);
+  await assert.rejects(runtime.executeApproved({ proposal, principal, approvalId: "approval-1" }), /matching durable project-scoped approval/);
   assert.equal(executions, 0);
-  await runtime.executeApproved({ proposal, principal, approvalGranted: true });
+  approved = true;
+  await runtime.executeApproved({ proposal, principal, approvalId: "approval-1" });
   assert.equal(executions, 1);
 });
 
@@ -51,7 +54,7 @@ test("rejects malformed model proposals", async () => {
     assemble: async () => ({ organizationId: "org-1", projectId: "project-1", records: [], text: "", truncated: false }),
   } as unknown as ContextAssembler;
   await assert.rejects(
-    new AgentRuntime(model, context, new ToolRegistry()).propose({
+    new AgentRuntime(model, context, new ToolRegistry(), { isApprovedForAction: async () => false } as never).propose({
       organizationId: "org-1", projectId: "project-1", principal,
       modelName: "local-model", objective: "Do something",
     }),
