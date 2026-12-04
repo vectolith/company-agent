@@ -15,6 +15,7 @@ export class MemoryService {
 
   recall(input: { organizationId: string; projectId?: string | null; limit?: number }): Promise<MemoryRecord[]> {
     if (!input.organizationId.trim()) throw new Error("organizationId is required");
+    if (input.limit !== undefined && (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 200)) throw new Error("Memory limit must be an integer from 1 to 200");
     return this.repository.retrieve(input);
   }
 }
