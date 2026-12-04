@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { GitHubWriteClient } from "../src/integrations/github/write-client.js";
+
+test("creates a branch, commits bounded file changes and opens a pull request", async () => {
+  const calls: Array<{ url: string; method: string; body?: unknown }> = [];
+  const client = new GitHubWriteClient("test-token", { fetchImplementation: async (url, init) => {
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    calls.push({ url: String(url), method, body });
+    if (String(url).includes("/git/ref/heads/main")) return Response.json({ object: { sha: "base-sha" } });
+    if (String(url).includes("/git/ref/heads/agent%2Ftask-1")) return new Response("not found", { status: 404 });
+    if (String(url).endsWith("/git/refs") && method === "POST") return Response.json({ ref: "refs/heads/agent/task-1" }, { status: 201 });
+    if (String(url).includes("/contents/README.md") && method === "GET") return new Response("not found", { status: 404 });
+    if (String(url).includes("/contents/README.md") && method === "PUT") return Response.json({ content: { sha: "file-sha" } });
+    if (String(url).endsWith("/pulls") && method === "POST") return Response.json({ number: 42, html_url: "https://github.com/org/repo/pull/42" }, { status: 201 });
+    throw new Error("Unexpected request " + method + " " + String(url));
+  } });
+  const result = await client.createPullRequest({ owner: "org", repository: "repo", base: "main", branch: "agent/task-1", title: "Update README", body: "Reviewed update", changes: [{ path: "README.md", content: "# Updated\n" }] });
+  assert.deepEqual(result, { number: 42, url: "https://github.com/org/repo/pull/42", branch: "agent/task-1", base: "main", filesChanged: 1 });
+  assert.equal(calls.filter((call) => call.method === "PUT").length, 1);
+  assert.equal((calls.find((call) => call.method === "PUT")?.body as { branch: string }).branch, "agent/task-1");
+});
+
+test("deletes the newly-created branch when pull request creation fails", async () => {
+  const methods: string[] = [];
+  const client = new GitHubWriteClient("test-token", { fetchImplementation: async (url, init) => {
+    const method = init?.method ?? "GET"; methods.push(method);
+    if (String(url).includes("/git/ref/heads/main")) return Response.json({ object: { sha: "base-sha" } });
+    if (String(url).includes("/git/ref/heads/agent%2Ftask-2")) return new Response("not found", { status: 404 });
+    if (String(url).endsWith("/git/refs") && method === "POST") return Response.json({ ref: "refs/heads/agent/task-2" }, { status: 201 });
+    if (String(url).includes("/contents/file.txt") && method === "GET") return new Response("not found", { status: 404 });
+    if (String(url).includes("/contents/file.txt") && method === "PUT") return Response.json({ content: { sha: "file-sha" } });
+    if (String(url).endsWith("/pulls") && method === "POST") return new Response("forbidden", { status: 403 });
+    if (String(url).includes("/git/refs/heads/agent%2Ftask-2") && method === "DELETE") return new Response(null, { status: 204 });
+    throw new Error("Unexpected request " + method + " " + String(url));
+  } });
+  await assert.rejects(client.createPullRequest({ owner: "org", repository: "repo", base: "main", branch: "agent/task-2", title: "Add file", body: "", changes: [{ path: "file.txt", content: "data" }] }), /HTTP 403/);
+  assert.equal(methods.at(-1), "DELETE");
+});
