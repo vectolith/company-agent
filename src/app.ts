@@ -26,12 +26,14 @@ export interface CompanyAgent {
 }
 
 export function createCompanyAgent(pool: Pool): CompanyAgent {
+  const memory = new MemoryService(new PostgresMemoryRepository(pool));
   return {
     organizations: new OrganizationService(new PostgresOrganizationRepository(pool)),
     projects: new ProjectService(new PostgresProjectRepository(pool)),
     tasks: new TaskService(new PostgresTaskRepository(pool)),
     workers: new PostgresWorkerQueue(pool),
-    memory,\n    context: new ContextAssembler(memory),
+    memory,
+    context: new ContextAssembler(memory),
     approvals: new ApprovalService(new PostgresApprovalRepository(pool)),
     close: () => pool.end(),
   };
