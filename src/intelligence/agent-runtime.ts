@@ -33,6 +33,22 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
+function boundedObservations(items: AgentObservation[]): AgentObservation[] {
+  const selected: AgentObservation[] = [];
+  let remaining = 8_000;
+  for (const item of items.slice(-5).reverse()) {
+    const serialized = JSON.stringify(item) ?? "null";
+    if (serialized.length <= remaining) {
+      selected.push(item);
+      remaining -= serialized.length;
+      continue;
+    }
+    if (remaining > 256) selected.push({ tool: item.tool, output: { truncated: true, preview: serialized.slice(0, remaining - 128) } });
+    break;
+  }
+  return selected.reverse();
+}
+
 function parseProposal(content: string): ProposedAction {
   if (content.length > 32_000) throw new Error("Model proposal exceeded the response limit");
   let value: unknown;
@@ -71,11 +87,12 @@ export class AgentRuntime {
     observations?: AgentObservation[];
   }): Promise<AgentProposal> {
     if (!input.objective.trim() || input.objective.length > 12_000) throw new Error("Objective must be 1–12000 characters");
+    const observations = boundedObservations(input.observations ?? []);
     const context = await this.context.assemble({
       organizationId: input.organizationId,
       projectId: input.projectId,
       principal: input.principal,
-      maxCharacters: 18_000,
+      maxCharacters: 10_000,
       limit: 80,
     });
     const catalog = this.tools.describe().map((tool) => ({
@@ -86,6 +103,7 @@ export class AgentRuntime {
       model: input.modelName,
       temperature: 0,
       maxOutputTokens: 1_000,
+      contextWindow: 8_192,
       messages: [
         { role: "system", content: [
           "You are the planning component of a controlled company agent.",
@@ -99,7 +117,7 @@ export class AgentRuntime {
           objective: input.objective,
           projectContext: context.text,
           availableTools: catalog,
-          priorObservations: (input.observations ?? []).slice(-5),
+          priorObservations: observations,
         }) },
       ],
     });
@@ -109,7 +127,7 @@ export class AgentRuntime {
       taskId: input.taskId,
       model: result.model,
       proposal: parseProposal(result.content),
-      observations: (input.observations ?? []).slice(-5),
+      observations,
       contextRecordCount: context.records.length,
       contextTruncated: context.truncated,
     };
