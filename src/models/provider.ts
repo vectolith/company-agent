@@ -8,6 +8,7 @@ export interface ModelGenerationRequest {
   messages: ModelMessage[];
   temperature?: number;
   maxOutputTokens?: number;
+  contextWindow?: number;
 }
 
 export interface ModelGenerationResult {
