@@ -29,13 +29,14 @@ export interface CompanyAgent {
 
 export function createCompanyAgent(pool: Pool): CompanyAgent {
   const memory = new MemoryService(new PostgresMemoryRepository(pool));
+  const projects = new ProjectService(new PostgresProjectRepository(pool));
   return {
     organizations: new OrganizationService(new PostgresOrganizationRepository(pool)),
-    projects: new ProjectService(new PostgresProjectRepository(pool)),
+    projects,
     tasks: new TaskService(new PostgresTaskRepository(pool)),
     workers: new PostgresWorkerQueue(pool),
     memory,
-    context: new ContextAssembler(memory),
+    context: new ContextAssembler(memory, projects),
     approvals: new ApprovalService(new PostgresApprovalRepository(pool)),
     models: { local: new OllamaProvider({ baseUrl: process.env.OLLAMA_BASE_URL }) },
     close: () => pool.end(),
