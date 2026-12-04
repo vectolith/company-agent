@@ -10,7 +10,10 @@ export interface CreateTaskInput {
 
 export interface TaskExecutionInput { organizationId: string; input: Record<string, unknown>; pendingProposal?: unknown; pendingApprovalId?: string; }
 
+export interface TaskDetails { task: Task; description: string; input: Record<string, unknown>; output: Record<string, unknown> | null; lastError: string | null; attempt: number; }
+
 export interface TaskRepository {
+  getDetails(projectId: string, taskId: string): Promise<TaskDetails | null>;
   getExecutionInput(projectId: string, taskId: string): Promise<TaskExecutionInput | null>;
   create(input: CreateTaskInput): Promise<Task>;
   getById(projectId: string, taskId: string): Promise<Task | null>;
