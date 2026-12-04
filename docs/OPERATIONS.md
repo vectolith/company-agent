@@ -54,7 +54,7 @@ A restore replaces database objects. Perform a restore rehearsal in an isolated 
 - Alert on repeated worker lease recovery, failed tasks, database connection errors and disk pressure.
 - Keep PostgreSQL storage, backup storage and Ollama model storage on persistent volumes.
 - Test host reboot recovery, database restore, model re-pull and credential rotation.
-- The API accepts tasks at `POST /v1/projects/{projectId}/tasks`, lists tasks at `GET /v1/projects/{projectId}/tasks`, and exposes pending approvals at `GET /v1/projects/{projectId}/approvals`. Approval decisions use `POST /v1/projects/{projectId}/approvals/{approvalId}` with `{"decision":"approved"}` or `{"decision":"rejected"}`. The worker currently executes registered low-risk read tools only; elevated-risk actions fail closed. Do not treat task submission as proof of successful execution.
+- The API accepts tasks at `POST /v1/projects/{projectId}/tasks`, lists tasks at `GET /v1/projects/{projectId}/tasks`, returns execution output/error/attempt details at `GET /v1/projects/{projectId}/tasks/{taskId}`, and exposes pending approvals at `GET /v1/projects/{projectId}/approvals`. Approval decisions use `POST /v1/projects/{projectId}/approvals/{approvalId}` with `{"decision":"approved"}` or `{"decision":"rejected"}`. The worker currently executes registered low-risk read tools only; elevated-risk actions fail closed. Do not treat task submission as proof of successful execution.
 
 ## Release gate
 
