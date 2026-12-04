@@ -26,6 +26,8 @@ test("protects project data with constant-time bearer authentication", async () 
     const allowed = await fetch(base + "/v1/projects", { headers: { authorization: "Bearer " + token } });
     assert.equal(allowed.status, 200);
     assert.deepEqual(await allowed.json(), { projects: [{ id: "project-1" }] });
+    for (let attempt = 0; attempt < 10; attempt += 1) assert.equal((await fetch(base + "/v1/projects", { headers: { authorization: "Bearer wrong" } })).status, 401);
+    assert.equal((await fetch(base + "/v1/projects", { headers: { authorization: "Bearer wrong" } })).status, 429);
     const health = await fetch(base + "/health");
     assert.equal(health.status, 200);
     const projectId = "123e4567-e89b-42d3-a456-426614174000";
