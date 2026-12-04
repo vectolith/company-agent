@@ -2,6 +2,8 @@ import type { Pool } from "pg";
 import { createDatabaseFromEnvironment } from "./db/client.js";
 import { PostgresTaskRepository } from "./execution/postgres-task-repository.js";
 import { TaskService } from "./execution/task-service.js";
+import { PostgresWorkerQueue } from "./execution/postgres-worker-queue.js";
+import type { WorkerQueue } from "./execution/worker-queue.js";
 import { PostgresMemoryRepository } from "./memory/postgres-memory-repository.js";
 import { MemoryService } from "./memory/memory-service.js";
 import { PostgresOrganizationRepository } from "./registry/organization-repository.js";
@@ -15,6 +17,7 @@ export interface CompanyAgent {
   organizations: OrganizationService;
   projects: ProjectService;
   tasks: TaskService;
+  workers: WorkerQueue;
   memory: MemoryService;
   approvals: ApprovalService;
   close(): Promise<void>;
@@ -25,6 +28,7 @@ export function createCompanyAgent(pool: Pool): CompanyAgent {
     organizations: new OrganizationService(new PostgresOrganizationRepository(pool)),
     projects: new ProjectService(new PostgresProjectRepository(pool)),
     tasks: new TaskService(new PostgresTaskRepository(pool)),
+    workers: new PostgresWorkerQueue(pool),
     memory: new MemoryService(new PostgresMemoryRepository(pool)),
     approvals: new ApprovalService(new PostgresApprovalRepository(pool)),
     close: () => pool.end(),
