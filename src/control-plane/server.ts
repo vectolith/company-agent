@@ -37,7 +37,8 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
 export function createControlPlaneServer(agent: CompanyAgent, config: ControlPlaneConfig): Server {
   if (config.bearerToken.length < 32) throw new Error("CONTROL_PLANE_TOKEN must contain at least 32 characters");
   if (!config.organizationId.trim()) throw new Error("COMPANY_ORGANIZATION_ID is required");
-  return createServer(async (request, response) => {
+  const failedAuth = new Map<string, { count: number; resetAt: number }>();
+  const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
       if (request.method === "GET" && url.pathname === "/health") {
@@ -45,11 +46,21 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         send(response, health.status === "ok" ? 200 : 503, health);
         return;
       }
+      const remote = request.socket.remoteAddress ?? "unknown";
+      const now = Date.now();
+      const attempts = failedAuth.get(remote);
+      if (attempts && attempts.resetAt <= now) failedAuth.delete(remote);
+      const current = failedAuth.get(remote);
+      if (current && current.count >= 10) { send(response, 429, { error: "Too many authentication attempts" }); return; }
       if (!authorized(request, config.bearerToken)) {
+        const state = current ?? { count: 0, resetAt: now + 60_000 };
+        state.count += 1;
+        failedAuth.set(remote, state);
         response.setHeader("www-authenticate", "Bearer");
         send(response, 401, { error: "Unauthorized" });
         return;
       }
+      failedAuth.delete(remote);
       if (request.method === "GET" && url.pathname === "/v1/projects") {
         send(response, 200, { projects: await agent.projects.list(config.organizationId) });
         return;
@@ -98,4 +109,8 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
       } else response.destroy();
     }
   });
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 20_000;
+  server.keepAliveTimeout = 5_000;
+  return server;
 }
