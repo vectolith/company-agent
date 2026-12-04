@@ -35,10 +35,10 @@ The project is not ready for unattended operation until every production-readine
 - [ ] Explicit model/tool budgets and deterministic fallback behaviour
 
 ## Integrations
-- [x] Project-scoped read-only GitHub repository, issue and pull-request adapters
+- [x] Project-scoped GitHub repository, issue, pull-request and bounded file-read adapters
 - [ ] Workflow-run and check-suite synchronization
 - [ ] Webhook signature verification, replay protection and delivery deduplication
-- [ ] Scoped GitHub write adapter for branches, commits and pull requests
+- [x] Approval-gated GitHub write adapter for branch creation, bounded file commits and pull requests
 - [x] Durable approval verification bound to exact task, tool and argument digest
 - [x] Project-scoped approval inbox and decision API with exact proposal resumption
 - [ ] Operator UI
