@@ -1,7 +1,7 @@
 import type { ExecutionPrincipal } from "../policy/authorization.js";
 import type { WorkerQueue } from "./worker-queue.js";
 import type { TaskService } from "./task-service.js";
-import type { AgentProposal, AgentRuntime } from "../intelligence/agent-runtime.js";
+import type { AgentObservation, AgentProposal, AgentRuntime } from "../intelligence/agent-runtime.js";
 import type { ToolRegistry } from "./tool-registry.js";
 import type { ApprovalService } from "../policy/approval-service.js";
 
@@ -13,13 +13,23 @@ export interface AgentTaskWorkerOptions {
 function isAgentProposal(value: unknown): value is AgentProposal {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const proposal = value as Record<string, unknown>;
-  if (typeof proposal.organizationId !== "string" || typeof proposal.projectId !== "string" || typeof proposal.taskId !== "string" ||
-      typeof proposal.model !== "string" || typeof proposal.proposal !== "object" || proposal.proposal === null) return false;
+  if (typeof proposal.organizationId !== "string" || typeof proposal.projectId !== "string" ||
+      typeof proposal.taskId !== "string" || typeof proposal.model !== "string" ||
+      typeof proposal.proposal !== "object" || proposal.proposal === null) return false;
   const action = proposal.proposal as Record<string, unknown>;
-  return typeof action.tool === "string" && typeof action.reason === "string" && Object.hasOwn(action, "arguments");
+  return typeof action.tool === "string" && typeof action.reason === "string" &&
+    Object.hasOwn(action, "arguments") && (proposal.observations === undefined || Array.isArray(proposal.observations));
 }
 
-/** Processes durable tasks; elevated-risk actions pause for an exact, persisted operator approval. */
+function boundObservation(output: unknown): unknown {
+  let serialized: string;
+  try { serialized = JSON.stringify(output) ?? "null"; }
+  catch { return { error: "Tool output was not JSON serializable" }; }
+  if (Buffer.byteLength(serialized, "utf8") <= 16_000) return output;
+  return { truncated: true, preview: serialized.slice(0, 16_000) };
+}
+
+/** Executes bounded multi-step tasks; consequential actions pause for exact, persisted operator approval. */
 export class AgentTaskWorker {
   constructor(
     private readonly queue: WorkerQueue,
@@ -35,6 +45,14 @@ export class AgentTaskWorker {
   async processOne(): Promise<boolean> {
     const task = await this.queue.claimNext(this.options.workerId, 180_000);
     if (!task) return false;
+    let leaseLost = false;
+    const heartbeat = setInterval(() => {
+      void this.queue.heartbeat(task.id, this.options.workerId, 180_000)
+        .then((renewed) => { if (!renewed) leaseLost = true; })
+        .catch(() => { leaseLost = true; });
+    }, 30_000);
+    heartbeat.unref();
+
     try {
       const work = await this.tasks.getExecutionInput(task.projectId, task.id);
       if (!work) throw new Error("Claimed task execution input was not found");
@@ -45,63 +63,85 @@ export class AgentTaskWorker {
         projectIds: new Set([task.projectId]),
         capabilities,
       };
+      const objective = typeof work.input.objective === "string" ? work.input.objective : task.title;
+      const observations: AgentObservation[] = [];
+      let resumedProposal: AgentProposal | undefined;
 
       if (work.pendingProposal !== undefined || work.pendingApprovalId !== undefined) {
-        if (!isAgentProposal(work.pendingProposal) || !work.pendingApprovalId || work.pendingProposal.taskId !== task.id || work.pendingProposal.projectId !== task.projectId || work.pendingProposal.organizationId !== work.organizationId) {
-          throw new Error("Persisted approval proposal is incomplete or invalid");
+        if (!isAgentProposal(work.pendingProposal) || !work.pendingApprovalId ||
+            work.pendingProposal.taskId !== task.id || work.pendingProposal.projectId !== task.projectId ||
+            work.pendingProposal.organizationId !== work.organizationId) {
+          throw new Error("Persisted approval proposal is incomplete or outside the claimed task scope");
         }
+        resumedProposal = work.pendingProposal;
+        observations.push(...(resumedProposal.observations ?? []).slice(-5));
+        if (leaseLost) throw new Error("Worker lease lost before approved execution");
         const result = await this.runtime.executeApproved({
-          proposal: work.pendingProposal,
+          proposal: resumedProposal,
           principal,
           approvalId: work.pendingApprovalId,
         });
-        await this.queue.complete(task.id, this.options.workerId, {
-          status: "executed_after_approval",
-          proposal: work.pendingProposal.proposal,
-          result: { tool: result.tool, output: result.output, durationMilliseconds: result.durationMilliseconds },
-          model: work.pendingProposal.model,
-        });
-        return true;
+        observations.push({ tool: result.tool, output: boundObservation(result.output) });
+        resumedProposal = undefined;
       }
 
-      const objective = typeof work.input.objective === "string" ? work.input.objective : task.title;
-      const proposal = await this.runtime.propose({
-        organizationId: work.organizationId,
-        projectId: task.projectId,
-        taskId: task.id,
-        principal,
-        modelName: this.options.modelName,
-        objective,
-      });
-      if (proposal.proposal.tool === "no_action") {
-        await this.queue.complete(task.id, this.options.workerId, { status: "no_action", reason: proposal.proposal.reason, model: proposal.model });
-        return true;
-      }
-      const descriptor = this.tools.describe().find((tool) => tool.name === proposal.proposal.tool);
-      if (!descriptor) throw new Error("Model proposed a tool that is not registered");
-      if (descriptor.requiresApproval || descriptor.risk === "high" || descriptor.risk === "critical") {
-        await this.approvals.request({
+      for (let step = 0; step < 5; step += 1) {
+        if (leaseLost) throw new Error("Worker lease lost; refusing further tool execution");
+        const proposal = await this.runtime.propose({
+          organizationId: work.organizationId,
           projectId: task.projectId,
           taskId: task.id,
-          action: this.runtime.approvalAction(proposal),
-          reason: proposal.proposal.reason,
-          requestedBy: principal.subjectId,
-          proposal,
+          principal,
+          modelName: this.options.modelName,
+          objective,
+          observations,
         });
-        return true;
+        if (leaseLost) throw new Error("Worker lease lost after planning; refusing tool execution");
+        if (proposal.proposal.tool === "no_action") {
+          await this.queue.complete(task.id, this.options.workerId, {
+            status: "no_action",
+            reason: proposal.proposal.reason,
+            model: proposal.model,
+            observations,
+            stepsCompleted: observations.length,
+          });
+          return true;
+        }
+        const descriptor = this.tools.describe().find((tool) => tool.name === proposal.proposal.tool);
+        if (!descriptor) throw new Error("Model proposed a tool that is not registered");
+        if (descriptor.requiresApproval || descriptor.risk === "high" || descriptor.risk === "critical") {
+          await this.approvals.request({
+            projectId: task.projectId,
+            taskId: task.id,
+            action: this.runtime.approvalAction(proposal),
+            reason: proposal.proposal.reason,
+            requestedBy: principal.subjectId,
+            proposal: { ...proposal, observations: observations.slice(-5) },
+          });
+          return true;
+        }
+        const result = await this.runtime.executeProposed({ proposal, principal });
+        if (leaseLost) throw new Error("Worker lease lost after tool execution");
+        observations.push({ tool: result.tool, output: boundObservation(result.output) });
+        if (step === 4) {
+          await this.queue.complete(task.id, this.options.workerId, {
+            status: "step_limit_reached",
+            observations,
+            stepsCompleted: observations.length,
+            reason: "The bounded five-step execution budget was exhausted",
+          });
+          return true;
+        }
       }
-      const result = await this.runtime.executeProposed({ proposal, principal });
-      await this.queue.complete(task.id, this.options.workerId, {
-        status: "executed",
-        proposal: proposal.proposal,
-        result: { tool: result.tool, output: result.output, durationMilliseconds: result.durationMilliseconds },
-        model: proposal.model,
-      });
       return true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown worker error";
-      await this.queue.fail(task.id, this.options.workerId, message);
+      if (!leaseLost) {
+        const message = error instanceof Error ? error.message : "Unknown worker error";
+        await this.queue.fail(task.id, this.options.workerId, message);
+      }
       return true;
+    } finally {
+      clearInterval(heartbeat);
     }
   }
 }
