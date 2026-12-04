@@ -68,7 +68,7 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         send(response, 200, { projects: await agent.projects.list(config.organizationId) });
         return;
       }
-      const projectMatch = /^\\/v1\\/projects\\/([0-9a-f-]{36})(?:\\/(tasks|approvals)(?:\\/([0-9a-f-]{36}))?)?$/.exec(url.pathname);
+      const projectMatch = /^\/v1\/projects\/([0-9a-f-]{36})(?:\/(tasks|approvals)(?:\/([0-9a-f-]{36}))?)?$/.exec(url.pathname);
       if (projectMatch && !UUID.test(projectMatch[1]!)) { send(response, 400, { error: "Invalid project ID" }); return; }
       if (projectMatch) {
         const projectId = projectMatch[1]!;
@@ -85,7 +85,7 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
           const objective = typeof body.objective === "string" ? body.objective.trim() : body.title.trim();
           if (!objective || objective.length > 12_000) { send(response, 400, { error: "objective must be 1–12000 characters" }); return; }
           const key = request.headers["idempotency-key"];
-          if (Array.isArray(key) || (key && (key.length > 200 || !/^[a-zA-Z0-9._:-]+$/.test(key)))) { send(response, 400, { error: "Invalid Idempotency-Key" }); return; }
+        const approvalMatch = /^\/v1\/projects\/[0-9a-f-]{36}\/approvals\/([0-9a-f-]{36})$/.exec(url.pathname);
           const task = await agent.tasks.create({ projectId, title: body.title.trim(), description: objective, input: { objective }, ...(key ? { idempotencyKey: key } : {}) });
           send(response, 202, { task });
           return;
