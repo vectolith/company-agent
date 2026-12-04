@@ -143,7 +143,7 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
     } catch (error) {
       if (!response.headersSent) {
         const message = error instanceof Error ? error.message : "";
-        const status = /Content-Type|Request body|JSON body|JSON|Invalid|must be/.test(message) ? 400 : 500;
+        const status = error instanceof SyntaxError || /Content-Type|Request body|JSON body|JSON|Invalid|must be/.test(message) ? 400 : 500;
         send(response, status, { error: status === 400 ? message : "Internal server error" });
       } else response.destroy();
     }
