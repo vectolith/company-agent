@@ -1,7 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import type { CompanyAgent } from "../app.js";
-import { checkHealth } from "../health.js";
 
 export interface ControlPlaneConfig { bearerToken: string; organizationId: string; }
 
@@ -26,7 +25,7 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
     try {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
       if (request.method === "GET" && url.pathname === "/health") {
-        const health = await checkHealth((agent as unknown as { pool?: import("pg").Pool }).pool ?? (() => { throw new Error("Health probe is not configured"); })() as never);
+        const health = await agent.health();
         send(response, health.status === "ok" ? 200 : 503, health);
         return;
       }
