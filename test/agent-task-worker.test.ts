@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { AgentTaskWorker } from "../src/execution/agent-task-worker.js";
+import type { AgentProposal } from "../src/intelligence/agent-runtime.js";
+
+function task() { return { id: "task-1", projectId: "project-1", title: "Read issues", status: "running" as const, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }; }
+function proposal(tool: string): AgentProposal { return { organizationId: "org-1", projectId: "project-1", model: "local", proposal: { tool, arguments: { repositoryUrl: "https://github.com/org/repo" }, reason: "Read project issues" }, contextRecordCount: 0, contextTruncated: false }; }
+
+test("worker claims a durable task, plans with project scope and completes a low-risk tool", async () => {
+  let completed: Record<string, unknown> | undefined;
+  let failed = "";
+  const queue = { claimNext: async () => task(), complete: async (_id: string, _worker: string, output: Record<string, unknown>) => { completed = output; return task(); }, fail: async (_id: string, _worker: string, error: string) => { failed = error; return task(); } } as never;
+  const tasks = { getExecutionInput: async () => ({ organizationId: "org-1", input: { objective: "List open issues" } }) } as never;
+  let received: Record<string, unknown> | undefined;
+  const runtime = { propose: async (input: Record<string, unknown>) => { received = input; return proposal("github.issues.list"); }, executeProposed: async () => ({ tool: "github.issues.list", output: [{ number: 1 }], durationMilliseconds: 5 }) } as never;
+  const tools = { describe: () => [{ capability: "github:read" }] } as never;
+  const worker = new AgentTaskWorker(queue, tasks, runtime, tools, { workerId: "worker-1", modelName: "local-model" });
+  assert.equal(await worker.processOne(), true);
+  assert.equal(failed, "");
+  assert.equal(received?.organizationId, "org-1");
+  assert.equal((received?.principal as { projectIds: Set<string> }).projectIds.has("project-1"), true);
+  assert.equal(completed?.status, "executed");
+});
+
+test("worker records no-action proposals without invoking a tool", async () => {
+  let completed: Record<string, unknown> | undefined;
+  const queue = { claimNext: async () => task(), complete: async (_id: string, _worker: string, output: Record<string, unknown>) => { completed = output; return task(); }, fail: async () => task() } as never;
+  const tasks = { getExecutionInput: async () => ({ organizationId: "org-1", input: {} }) } as never;
+  const runtime = { propose: async () => ({ ...proposal("no_action"), proposal: { tool: "no_action", arguments: null, reason: "Insufficient context" } }), executeProposed: async () => { throw new Error("must not execute"); } } as never;
+  const worker = new AgentTaskWorker(queue, tasks, runtime, { describe: () => [] } as never, { workerId: "worker-1", modelName: "local-model" });
+  await worker.processOne();
+  assert.equal(completed?.status, "no_action");
+});
