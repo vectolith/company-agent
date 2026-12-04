@@ -36,8 +36,8 @@ The project is not ready for unattended operation until every production-readine
 
 ## Integrations
 - [x] Project-scoped GitHub repository, issue, pull-request and bounded file-read adapters
-- [ ] Workflow-run and check-suite synchronization
-- [ ] Webhook signature verification, replay protection and delivery deduplication
+- [x] Read-only workflow-run and commit check-run status queries
+- [ ] Webhook-driven synchronization and delivery deduplication
 - [x] Approval-gated GitHub write adapter for branch creation, bounded file commits and pull requests
 - [x] Durable approval verification bound to exact task, tool and argument digest
 - [x] Project-scoped approval inbox and decision API with exact proposal resumption
