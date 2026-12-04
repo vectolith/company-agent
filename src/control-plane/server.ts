@@ -142,7 +142,6 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
           send(response, 200, { task: details });
           return;
         }
-        if (request.method === "GET" && resource === undefined && url.pathname.endsWith("/memory")) { send(response, 404, { error: "Not found" }); return; }
         if (request.method === "GET" && url.pathname === "/v1/projects/" + projectId + "/memory") {
           const memories = await agent.memory.recall({ organizationId: config.organizationId, projectId, limit: 200 });
           send(response, 200, { memories });
