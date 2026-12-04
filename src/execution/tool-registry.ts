@@ -59,10 +59,17 @@ export class ToolRegistry {
     if (!decision.allowed) throw new Error(`Tool execution denied: ${decision.reason}`);
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(new Error("Tool execution timed out")), tool.timeoutMilliseconds);
+    let timeoutHandle: ReturnType<typeof setTimeout>;
+    const deadline = new Promise<never>((_, reject) => {
+      timeoutHandle = setTimeout(() => {
+        const error = new Error("Tool execution timed out");
+        controller.abort(error);
+        reject(error);
+      }, tool.timeoutMilliseconds);
+    });
     const started = Date.now();
     try {
-      const output = await tool.execute(input.arguments, controller.signal);
+      const output = await Promise.race([tool.execute(input.arguments, controller.signal), deadline]);
       let serialized: string;
       try { serialized = JSON.stringify(output); }
       catch { throw new Error("Tool output is not JSON-serializable"); }
@@ -71,7 +78,7 @@ export class ToolRegistry {
       }
       return { tool: tool.name, output, durationMilliseconds: Date.now() - started };
     } finally {
-      clearTimeout(timeout);
+      clearTimeout(timeoutHandle!);
     }
   }
 }
