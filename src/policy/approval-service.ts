@@ -17,6 +17,11 @@ export class ApprovalService {
     return this.repository.decide(input);
   }
 
+  isApprovedForAction(projectId: string, approvalId: string, action: string): Promise<boolean> {
+    if (![projectId, approvalId, action].every((value) => value.trim())) throw new Error("Project, approval and action are required");
+    return this.repository.isApprovedForAction(projectId, approvalId, action);
+  }
+
   listPending(projectId: string): Promise<ApprovalRequestRecord[]> {
     if (!projectId.trim()) throw new Error("projectId is required");
     return this.repository.listPending(projectId);
