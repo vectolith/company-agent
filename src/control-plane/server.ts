@@ -71,6 +71,24 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         send(response, 200, { projects: await agent.projects.list(config.organizationId) });
         return;
       }
+      if (request.method === "POST" && url.pathname === "/v1/projects") {
+        const body = await readJson(request);
+        if (typeof body.name !== "string" || !body.name.trim() || body.name.length > 120) {
+          send(response, 400, { error: "name must be 1–120 characters" });
+          return;
+        }
+        if (body.description !== undefined && (typeof body.description !== "string" || body.description.length > 4_000)) {
+          send(response, 400, { error: "description must be at most 4000 characters" });
+          return;
+        }
+        if (body.repositoryUrls !== undefined && (!Array.isArray(body.repositoryUrls) || body.repositoryUrls.length > 100 || !body.repositoryUrls.every((value) => typeof value === "string" && value.length <= 500))) {
+          send(response, 400, { error: "repositoryUrls must be an array of at most 100 GitHub HTTPS URLs" });
+          return;
+        }
+        const project = await agent.projects.register({ organizationId: config.organizationId, name: body.name.trim(), ...(typeof body.description === "string" ? { description: body.description } : {}), ...(Array.isArray(body.repositoryUrls) ? { repositoryUrls: body.repositoryUrls as string[] } : {}) });
+        send(response, 201, { project });
+        return;
+      }
       const projectMatch = /^\/v1\/projects\/([0-9a-f-]{36})(?:\/(tasks|approvals)(?:\/([0-9a-f-]{36}))?)?$/.exec(url.pathname);
       if (projectMatch && !UUID.test(projectMatch[1]!)) {
         send(response, 400, { error: "Invalid project ID" });
