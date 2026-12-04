@@ -76,13 +76,13 @@ export class PostgresTaskRepository implements TaskRepository {
     }
   }
 
-  async getExecutionInput(projectId: string, taskId: string): Promise<{ organizationId: string; input: Record<string, unknown> } | null> {
-    const result = await this.pool.query<{ organization_id: string; input: Record<string, unknown> }>(
-      "SELECT p.organization_id, t.input FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.project_id = $1 AND t.id = $2",
+  async getExecutionInput(projectId: string, taskId: string): Promise<{ organizationId: string; input: Record<string, unknown>; pendingProposal?: unknown; pendingApprovalId?: string } | null> {
+    const result = await this.pool.query<{ organization_id: string; input: Record<string, unknown>; pending_proposal: unknown | null; pending_approval_id: string | null }>(
+      "SELECT p.organization_id, t.input, t.pending_proposal, t.pending_approval_id FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.project_id = $1 AND t.id = $2",
       [projectId, taskId],
     );
     const row = result.rows[0];
-    return row ? { organizationId: row.organization_id, input: row.input } : null;
+    return row ? { organizationId: row.organization_id, input: row.input, ...(row.pending_proposal ? { pendingProposal: row.pending_proposal } : {}), ...(row.pending_approval_id ? { pendingApprovalId: row.pending_approval_id } : {}) } : null;
   }
 
   async getById(projectId: string, taskId: string): Promise<Task | null> {
