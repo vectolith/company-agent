@@ -32,7 +32,8 @@ export class PostgresWorkerQueue implements WorkerQueue {
          )
          UPDATE tasks t SET status = 'running', attempt = attempt + 1,
            lease_owner = $1, lease_expires_at = now() + ($2 * interval '1 millisecond'),
-           heartbeat_at = now(), started_at = COALESCE(started_at, now()), updated_at = now()
+           heartbeat_at = now(), started_at = COALESCE(started_at, now()), finished_at = NULL,
+           last_error = NULL, output = '{}'::jsonb, updated_at = now()
          FROM candidate WHERE t.id = candidate.id
          RETURNING t.id, t.project_id, t.title, t.status, t.created_at, t.updated_at`,
         [workerId, leaseMs],
@@ -113,7 +114,7 @@ export class PostgresWorkerQueue implements WorkerQueue {
            last_error = 'Worker lease expired',
            finished_at = CASE WHEN attempt < max_attempts THEN NULL ELSE now() END,
            lease_owner = NULL, lease_expires_at = NULL, updated_at = now()
-         WHERE status = 'running' AND lease_expires_at <= now()
+         WHERE status = 'running' AND (lease_expires_at <= now() OR lease_expires_at IS NULL)
          RETURNING id, project_id, status`,
       );
       for (const row of result.rows as Array<{ id: string; project_id: string; status: TaskStatus }>) {
