@@ -10,7 +10,7 @@ test("control plane requires a strong configured token", () => {
 test("protects project data with constant-time bearer authentication", async () => {
   const agent = {
     health: async () => ({ status: "ok", database: "reachable", checkedAt: new Date().toISOString() }),
-    projects: { list: async () => [{ id: "project-1" }], get: async () => ({ id: "123e4567-e89b-42d3-a456-426614174000" }) },
+    projects: { list: async () => [{ id: "project-1" }], register: async (input: unknown) => ({ id: "123e4567-e89b-42d3-a456-426614174000", ...input as object }), get: async () => ({ id: "123e4567-e89b-42d3-a456-426614174000" }) },
     tasks: { list: async () => [], getDetails: async (_projectId: string, taskId: string) => ({ task: { id: taskId }, output: { result: "verified" } }), create: async (input: unknown) => ({ id: "task-1", ...input as object }) },
     approvals: { listPending: async () => [{ id: "approval-1" }], decide: async (input: unknown) => input },
   } as unknown as CompanyAgent;
@@ -28,6 +28,8 @@ test("protects project data with constant-time bearer authentication", async () 
     assert.deepEqual(await allowed.json(), { projects: [{ id: "project-1" }] });
     const health = await fetch(base + "/health");
     assert.equal(health.status, 200);
+    const projectCreate = await fetch(base + "/v1/projects", { method: "POST", headers, body: JSON.stringify({ name: "Vectolith Core", repositoryUrls: ["https://github.com/vectolith/company-agent"] }) });
+    assert.equal(projectCreate.status, 201);
     const projectId = "123e4567-e89b-42d3-a456-426614174000";
     const headers = { authorization: "Bearer " + token, "content-type": "application/json" };
     const created = await fetch(base + "/v1/projects/" + projectId + "/tasks", { method: "POST", headers: { ...headers, "idempotency-key": "task-once" }, body: JSON.stringify({ title: "Review repository", objective: "Inspect open issues" }) });
