@@ -114,7 +114,7 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
           send(response, 400, { error: "repositoryUrls must be an array of at most 100 GitHub HTTPS URLs" });
           return;
         }
-        const project = await agent.projects.register({ organizationId: config.organizationId, name: body.name.trim(), ...(typeof body.description === "string" ? { description: body.description } : {}), ...(Array.isArray(body.repositoryUrls) ? { repositoryUrls: body.repositoryUrls as string[] } : {}) });
+        const project = await agent.projects.register({ organizationId: config.organizationId, actorId: "control-plane-operator", name: body.name.trim(), ...(typeof body.description === "string" ? { description: body.description } : {}), ...(Array.isArray(body.repositoryUrls) ? { repositoryUrls: body.repositoryUrls as string[] } : {}) });
         send(response, 201, { project });
         return;
       }
