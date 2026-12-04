@@ -16,16 +16,18 @@ The project is not ready for unattended operation until every production-readine
 - [ ] PostgreSQL integration tests and migration rollback/recovery tests
 
 ## Runtime and execution
-- [ ] Durable worker queue with leases and heartbeats
-- [ ] Crash recovery, retry policy, cancellation and idempotent tool execution
+- [x] Durable worker queue with leases and heartbeats
+- [x] Expired lease recovery and bounded retry counters
+- [ ] Cancellation propagation and idempotent tool execution
 - [ ] Execution evidence records and immutable audit query API
-- [ ] Tool registry, schemas, timeouts, output limits and sandbox boundaries
+- [x] Tool registry, input validation, hard timeouts, output limits and policy gates
+- [ ] OS-level sandbox boundaries and process isolation
 - [ ] Secret redaction and structured operational logging
 
 ## Intelligence
-- [ ] Provider-neutral model interface
-- [ ] Local model adapter (Ollama-compatible)
-- [ ] Context assembly with authorization-before-retrieval
+- [x] Provider-neutral model interface
+- [x] Local model adapter (Ollama-compatible)
+- [x] Context assembly with authorization-before-retrieval
 - [ ] Planning, task decomposition, verification and bounded replanning
 - [ ] Cross-project reasoning with project isolation
 - [ ] Explicit model/tool budgets and deterministic fallback behaviour
