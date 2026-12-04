@@ -11,12 +11,19 @@ function validateRepositoryInput(value: unknown): value is RepositoryInput {
 
 interface FileInput { repositoryUrl: string; path: string; ref?: string; }
 interface RefInput { repositoryUrl: string; ref: string; }
+function isSensitiveReadPath(path: string): boolean {
+  const parts = path.toLowerCase().split("/");
+  const name = parts.at(-1) ?? "";
+  return parts.some((part) => part === ".env" || part.startsWith(".env.") || part === ".ssh" || part === "secrets" || part === ".npmrc" || part === ".pypirc") ||
+    /\\.(pem|key|p12|pfx)$/.test(name) || name === "id_rsa" || name === "id_ed25519";
+}
+
 function validateFileInput(value: unknown): value is FileInput {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const item = value as Record<string, unknown>;
   if (typeof item.repositoryUrl !== "string" || typeof item.path !== "string" ||
       !item.path || item.path.length > 240 || item.path.startsWith("/") || item.path.includes("\\") ||
-      item.path.split("/").some((part) => !part || part === "." || part === "..")) return false;
+      item.path.split("/").some((part) => !part || part === "." || part === "..") || isSensitiveReadPath(item.path)) return false;
   return item.ref === undefined || (typeof item.ref === "string" && item.ref.length > 0 && item.ref.length <= 120 && !item.ref.includes(".."));
 }
 
