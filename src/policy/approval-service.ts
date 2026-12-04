@@ -3,7 +3,7 @@ import type { ApprovalRepository, ApprovalRequestRecord } from "./approval-repos
 export class ApprovalService {
   constructor(private readonly repository: ApprovalRepository) {}
 
-  request(input: { projectId: string; taskId: string; action: string; reason: string; requestedBy: string }): Promise<ApprovalRequestRecord> {
+  request(input: { projectId: string; taskId: string; action: string; reason: string; requestedBy: string; proposal?: unknown }): Promise<ApprovalRequestRecord> {
     if (![input.projectId, input.taskId, input.action, input.reason, input.requestedBy].every((value) => value.trim())) {
       throw new Error("Project, task, action, reason and requester are required");
     }
