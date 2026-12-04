@@ -3,7 +3,7 @@ import type { CreateMemoryInput, MemoryRecord, MemoryRepository } from "./memory
 export class MemoryService {
   constructor(private readonly repository: MemoryRepository) {}
 
-  remember(input: CreateMemoryInput): Promise<MemoryRecord> {
+  async remember(input: CreateMemoryInput): Promise<MemoryRecord> {
     if (!input.organizationId.trim()) throw new Error("organizationId is required");
     if (!input.content.trim()) throw new Error("Memory content is required");
     if (input.content.length > 30_000) throw new Error("Memory content is too long");
