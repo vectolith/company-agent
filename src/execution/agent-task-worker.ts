@@ -22,7 +22,7 @@ export class AgentTaskWorker {
   }
 
   async processOne(): Promise<boolean> {
-    const task = await this.queue.claimNext(this.options.workerId);
+    const task = await this.queue.claimNext(this.options.workerId, 180_000);
     if (!task) return false;
     try {
       const work = await this.tasks.getExecutionInput(task.projectId, task.id);
