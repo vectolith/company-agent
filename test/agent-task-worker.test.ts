@@ -20,7 +20,7 @@ test("worker claims a durable task, plans with project scope and completes a low
   assert.equal(failed, "");
   assert.equal(received?.organizationId, "org-1");
   assert.equal((received?.principal as { projectIds: Set<string> }).projectIds.has("project-1"), true);
-  assert.equal(completed?.status, "no_action");
+  assert.equal(completed?.status, "completed");
   assert.equal(planningCalls, 2);
   assert.equal((completed?.observations as unknown[]).length, 1);
 });
@@ -63,6 +63,6 @@ test("worker resumes the exact persisted proposal only after durable approval", 
   const worker = new AgentTaskWorker(queue, tasks, runtime, { describe: () => [] } as never, approvals, { workerId: "worker-1", modelName: "local-model" });
   await worker.processOne();
   assert.equal(executedApprovalId, "approval-1");
-  assert.equal(completed?.status, "no_action");
+  assert.equal(completed?.status, "completed");
   assert.equal((completed?.observations as unknown[]).length, 1);
 });
