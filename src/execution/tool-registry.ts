@@ -21,7 +21,7 @@ export interface ToolExecutionResult {
 export class ToolRegistry {
   private readonly tools = new Map<string, RegisteredTool<any, any>>();
 
-  register(tool: RegisteredTool): void {
+  register<Input, Output>(tool: RegisteredTool<Input, Output>): void {
     if (!/^[a-z][a-z0-9_.-]{1,79}$/.test(tool.name)) throw new Error("Invalid tool name");
     if (this.tools.has(tool.name)) throw new Error(`Tool already registered: ${tool.name}`);
     if (!tool.description.trim() || !tool.capability.trim()) throw new Error("Tool description and capability are required");
