@@ -44,7 +44,7 @@ The project is not ready for unattended operation until every production-readine
 - [ ] Operator UI
 
 ## Product interface and operations
-- [x] Authenticated read-only API with constant-time bearer token verification
+- [x] Authenticated API for task submission, result retrieval and approvals with constant-time bearer token verification
 - [ ] Session model, operator roles and token rotation
 - [ ] Operator dashboard and approval inbox
 - [x] Database health endpoint and graceful shutdown
