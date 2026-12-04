@@ -1,6 +1,3 @@
-import type { ProjectService } from "../../registry/project-service.js";
-import type { ToolRegistry } from "../../execution/tool-registry.js";
-
 export interface GitHubRepository { full_name: string; private: boolean; default_branch: string; html_url: string; description: string | null; }
 export interface GitHubIssue { number: number; title: string; state: string; html_url: string; updated_at: string; pull_request?: unknown; }
 export interface GitHubPullRequest { number: number; title: string; state: string; html_url: string; updated_at: string; draft: boolean; head: { ref: string }; base: { ref: string }; }
