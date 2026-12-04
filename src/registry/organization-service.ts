@@ -3,7 +3,7 @@ import type { Organization, OrganizationRepository } from "./organization-reposi
 export class OrganizationService {
   constructor(private readonly repository: OrganizationRepository) {}
 
-  create(name: string): Promise<Organization> {
+  async create(name: string): Promise<Organization> {
     const normalized = name.trim();
     if (!normalized) throw new Error("Organization name is required");
     if (normalized.length > 160) throw new Error("Organization name must be 160 characters or fewer");
