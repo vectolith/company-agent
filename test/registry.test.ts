@@ -9,13 +9,9 @@ class MemoryProjectRepository implements ProjectRepository {
   async create(input: CreateProjectInput): Promise<Project> {
     const now = new Date().toISOString();
     const project: Project = {
-      id: `project-${this.projects.length + 1}`,
-      name: input.name,
-      description: input.description ?? "",
-      status: input.status ?? "discovery",
-      repositoryUrls: input.repositoryUrls ?? [],
-      createdAt: now,
-      updatedAt: now,
+      id: `project-${this.projects.length + 1}`, name: input.name,
+      description: input.description ?? "", status: input.status ?? "discovery",
+      repositoryUrls: input.repositoryUrls ?? [], createdAt: now, updatedAt: now,
     };
     this.projects.push(project);
     return project;
@@ -31,23 +27,22 @@ class MemoryProjectRepository implements ProjectRepository {
 test("registers projects and normalizes duplicate repository URLs", async () => {
   const service = new ProjectService(new MemoryProjectRepository());
   const project = await service.register({
-    organizationId: "org-1",
-    name: "  VELNOR  ",
+    organizationId: "org-1", name: "  VELNOR  ",
     repositoryUrls: ["https://github.com/vectolith/velnor", "https://github.com/vectolith/velnor"],
   });
   assert.equal(project.name, "VELNOR");
   assert.deepEqual(project.repositoryUrls, ["https://github.com/vectolith/velnor"]);
 });
 
-test("rejects non-GitHub and non-HTTPS repository URLs", async () => {
+test("rejects non-GitHub and non-HTTPS repository URLs", () => {
   const service = new ProjectService(new MemoryProjectRepository());
-  await assert.rejects(
-    service.register({ organizationId: "org-1", name: "Invalid", repositoryUrls: ["http://example.com/repo"] }),
+  assert.throws(
+    () => service.register({ organizationId: "org-1", name: "Invalid", repositoryUrls: ["http://example.com/repo"] }),
     /https:\/\/github.com/,
   );
 });
 
-test("rejects blank project names", async () => {
+test("rejects blank project names", () => {
   const service = new ProjectService(new MemoryProjectRepository());
   assert.throws(() => service.register({ organizationId: "org-1", name: "   " }), /Project name is required/);
 });
