@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { Pool } from "pg";
+import { PostgresOrganizationRepository } from "../src/registry/organization-repository.js";
+import { PostgresProjectRepository } from "../src/registry/postgres-project-repository.js";
+import { PostgresTaskRepository } from "../src/execution/postgres-task-repository.js";
+import { PostgresWorkerQueue } from "../src/execution/postgres-worker-queue.js";
+import { PostgresMemoryRepository } from "../src/memory/postgres-memory-repository.js";
+import { PostgresApprovalRepository } from "../src/policy/postgres-approval-repository.js";
+
+const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1" && Boolean(process.env.DATABASE_URL);
+const pool = enabled ? new Pool({ connectionString: process.env.DATABASE_URL, max: 3 }) : null;
+after(async () => { await pool?.end(); });
+
+test("PostgreSQL repositories preserve project isolation, leases, approvals and audit records", { skip: !enabled }, async () => {
+  assert.ok(pool);
+  const organizations = new PostgresOrganizationRepository(pool);
+  const projects = new PostgresProjectRepository(pool);
+  const tasks = new PostgresTaskRepository(pool);
+  const workers = new PostgresWorkerQueue(pool);
+  const memory = new PostgresMemoryRepository(pool);
+  const approvals = new PostgresApprovalRepository(pool);
+  const organization = await organizations.create("integration-" + crypto.randomUUID());
+  let projectId = "";
+  try {
+    const project = await projects.create({ organizationId: organization.id, name: "integration-project" });
+    projectId = project.id;
+    assert.equal(await projects.getById("00000000-0000-0000-0000-000000000000", project.id), null);
+    await memory.create({ organizationId: organization.id, recordType: "decision", content: "company policy" });
+    await memory.create({ organizationId: organization.id, projectId: project.id, recordType: "fact", content: "project fact" });
+    const recalled = await memory.retrieve({ organizationId: organization.id, projectId: project.id });
+    assert.deepEqual(recalled.map((record) => record.content), ["project fact", "company policy"]);
+    const task = await tasks.create({ projectId: project.id, title: "integration task", idempotencyKey: crypto.randomUUID() });
+    const claimed = await workers.claimNext("integration-worker", 10_000);
+    assert.equal(claimed?.id, task.id);
+    const waiting = await tasks.transition({ projectId: project.id, taskId: task.id, from: "running", to: "awaiting_approval", actorId: "integration-worker" });
+    assert.equal(waiting.status, "awaiting_approval");
+    const approval = await approvals.request({ projectId: project.id, taskId: task.id, action: "tool-execution:test:hash", reason: "integration approval", requestedBy: "integration-test" });
+    const decided = await approvals.decide({ projectId: project.id, approvalId: approval.id, decision: "approved", decidedBy: "integration-operator" });
+    assert.equal(decided.decision, "approved");
+    assert.equal(await approvals.isApprovedForAction(project.id, approval.id, "tool-execution:test:hash"), true);
+    assert.equal(await approvals.isApprovedForAction(project.id, approval.id, "different-action"), false);
+    const reclaimed = await workers.claimNext("integration-worker-2", 10_000);
+    assert.equal(reclaimed?.id, task.id);
+    const completed = await workers.complete(task.id, "integration-worker-2", { verified: true });
+    assert.equal(completed.status, "succeeded");
+    const audit = await pool.query("SELECT count(*)::int AS count FROM audit_events WHERE project_id = $1", [project.id]);
+    assert.ok((audit.rows[0]?.count ?? 0) >= 6);
+  } finally {
+    if (projectId) {
+      await pool.query("DELETE FROM audit_events WHERE organization_id = $1", [organization.id]);
+      await pool.query("DELETE FROM approval_requests WHERE task_id IN (SELECT id FROM tasks WHERE project_id = $1)", [projectId]);
+      await pool.query("DELETE FROM tasks WHERE project_id = $1", [projectId]);
+      await pool.query("DELETE FROM projects WHERE id = $1", [projectId]);
+    }
+    await pool.query("DELETE FROM organizations WHERE id = $1", [organization.id]);
+  }
+});
