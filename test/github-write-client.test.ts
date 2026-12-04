@@ -54,3 +54,20 @@ test("returns an existing matching pull request after an uncertain retry", async
   assert.equal(pullLookup, true);
   assert.equal(result.number, 77);
 });
+
+test("preserves branch after an ambiguous network failure for safe retry", async () => {
+  const methods: string[] = [];
+  const client = new GitHubWriteClient("test-token", { fetchImplementation: async (url, init) => {
+    const method = init?.method ?? "GET";
+    methods.push(method);
+    if (String(url).includes("/git/ref/heads/main")) return Response.json({ object: { sha: "base-sha" } });
+    if (String(url).includes("/git/ref/heads/agent%2Ftask-4")) return new Response("not found", { status: 404 });
+    if (String(url).endsWith("/git/refs") && method === "POST") return Response.json({ ref: "refs/heads/agent/task-4" }, { status: 201 });
+    if (String(url).includes("/contents/file.txt") && method === "GET") return new Response("not found", { status: 404 });
+    if (String(url).includes("/contents/file.txt") && method === "PUT") return Response.json({ content: { sha: "file-sha" } });
+    if (String(url).endsWith("/pulls") && method === "POST") throw new Error("fetch failed");
+    throw new Error("Unexpected request " + method + " " + String(url));
+  } });
+  await assert.rejects(client.createPullRequest({ owner: "org", repository: "repo", base: "main", branch: "agent/task-4", title: "Ambiguous result", body: "", changes: [{ path: "file.txt", content: "data" }] }), /fetch failed/);
+  assert.equal(methods.includes("DELETE"), false);
+});
