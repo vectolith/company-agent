@@ -49,7 +49,7 @@ export class PostgresMemoryRepository implements MemoryRepository {
       if (!row) throw new Error("Memory insert returned no row");
       await client.query(
         "INSERT INTO audit_events (organization_id, project_id, actor_id, event_type, outcome, details) VALUES ($1, $2, $3, 'memory.created', 'success', $4::jsonb)",
-        [input.organizationId, input.projectId ?? null, input.actorId ?? "system", JSON.stringify({ memoryId: row.id, recordType: input.recordType, sourceRef: input.sourceRef ?? null })],
+        [input.organizationId, input.projectId ?? null, input.actorId ?? "system", JSON.stringify({ memoryId: row.id, recordType: input.recordType })],
       );
       await client.query("COMMIT");
       return mapMemory(row);
