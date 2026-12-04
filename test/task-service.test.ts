@@ -32,10 +32,10 @@ test("creates a queued task and prevents bypassing worker claims", async () => {
   const service = new TaskService(new MemoryTaskRepository());
   const created = await service.create({ projectId: "project-1", title: "Implement registry" });
   assert.equal(created.status, "queued");
-  assert.throws(() => service.transition({ projectId: "project-1", taskId: created.id, from: "queued", to: "running", actorId: "test" }), /Only the worker queue/);
+  await assert.rejects(service.transition({ projectId: "project-1", taskId: created.id, from: "queued", to: "running", actorId: "test" }), /Only the worker queue/);
 });
 
 test("rejects blank task titles", async () => {
   const service = new TaskService(new MemoryTaskRepository());
-  assert.throws(() => service.create({ projectId: "project-1", title: " " }), /Task title is required/);
+  await assert.rejects(service.create({ projectId: "project-1", title: " " }), /Task title is required/);
 });
