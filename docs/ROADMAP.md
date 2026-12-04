@@ -12,8 +12,9 @@ The project is not ready for unattended operation until every production-readine
 - [x] Organization-wide and project-scoped memory repositories
 - [x] Approval request/decision persistence and task resumption
 - [x] Application service composition
-- [ ] Clean-checkout typecheck and test run
-- [ ] PostgreSQL integration tests and migration rollback/recovery tests
+- [ ] Clean-checkout typecheck, test, production build and container build run
+- [x] PostgreSQL integration tests for isolation, leases, approvals and audit writes
+- [ ] Migration rollback/recovery tests
 
 ## Runtime and execution
 - [x] Durable worker queue with leases and heartbeats
@@ -33,17 +34,21 @@ The project is not ready for unattended operation until every production-readine
 - [ ] Explicit model/tool budgets and deterministic fallback behaviour
 
 ## Integrations
-- [ ] GitHub read-only repository, issue, pull request and CI synchronization
+- [x] Project-scoped read-only GitHub repository, issue and pull-request adapters
+- [ ] Workflow-run and check-suite synchronization
 - [ ] Webhook signature verification, replay protection and delivery deduplication
 - [ ] Scoped GitHub write adapter for branches, commits and pull requests
-- [ ] Human approval for destructive, external or high-impact operations
+- [x] Durable approval verification bound to exact tool and argument digest
+- [ ] Human approval inbox and operator UI
 
 ## Product interface and operations
-- [ ] Authenticated API and session model
+- [x] Authenticated read-only API with constant-time bearer token verification
+- [ ] Session model, operator roles and token rotation
 - [ ] Operator dashboard and approval inbox
-- [ ] Health/readiness endpoints and graceful shutdown
+- [x] Database health endpoint and graceful shutdown
 - [ ] Backup/restore and schema upgrade procedures
-- [ ] Deployment guide for free/self-hosted environments
+- [x] Self-hosted Docker Compose deployment baseline
+- [ ] Production reverse-proxy/TLS hardening and deployment validation
 - [ ] Security review, threat model and end-to-end acceptance suite
 
 No capability is complete until implementation, automated tests and operational evidence exist.
