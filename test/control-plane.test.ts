@@ -13,6 +13,7 @@ test("protects project data with constant-time bearer authentication", async () 
     projects: { list: async () => [{ id: "project-1" }], register: async (input: unknown) => ({ id: "123e4567-e89b-42d3-a456-426614174000", ...input as object }), get: async () => ({ id: "123e4567-e89b-42d3-a456-426614174000" }) },
     tasks: { list: async () => [], getDetails: async (_projectId: string, taskId: string) => ({ task: { id: taskId }, output: { result: "verified" } }), create: async (input: unknown) => ({ id: "task-1", ...input as object }) },
     approvals: { listPending: async () => [{ id: "approval-1" }], decide: async (input: unknown) => input },
+    memory: { recall: async () => [{ id: "memory-1" }], remember: async (input: unknown) => ({ id: "memory-2", ...input as object }) },
   } as unknown as CompanyAgent;
   const token = "a".repeat(48);
   const server = createControlPlaneServer(agent, { bearerToken: token, organizationId: "org-1" });
