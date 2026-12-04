@@ -41,8 +41,9 @@ export function createCompanyAgent(pool: Pool): CompanyAgent {
   const models = { local: new OllamaProvider({ baseUrl: process.env.OLLAMA_BASE_URL }) };
   const tools = new ToolRegistry();
   registerGitHubReadTools({ registry: tools, projects, client: new GitHubClient({ token: process.env.GITHUB_TOKEN }) });
+  const approvals = new ApprovalService(new PostgresApprovalRepository(pool));
   const context = new ContextAssembler(memory, projects);
-  const runtime = new AgentRuntime(models.local, context, tools);
+  const runtime = new AgentRuntime(models.local, context, tools, approvals);
   return {
     organizations: new OrganizationService(new PostgresOrganizationRepository(pool)),
     projects,
@@ -50,7 +51,7 @@ export function createCompanyAgent(pool: Pool): CompanyAgent {
     workers: new PostgresWorkerQueue(pool),
     memory,
     context,
-    approvals: new ApprovalService(new PostgresApprovalRepository(pool)),
+    approvals,
     models,
     tools,
     runtime,
