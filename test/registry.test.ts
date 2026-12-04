@@ -34,15 +34,15 @@ test("registers projects and normalizes duplicate repository URLs", async () => 
   assert.deepEqual(project.repositoryUrls, ["https://github.com/vectolith/velnor"]);
 });
 
-test("rejects non-GitHub and non-HTTPS repository URLs", () => {
+test("rejects non-GitHub and non-HTTPS repository URLs", async () => {
   const service = new ProjectService(new MemoryProjectRepository());
-  assert.throws(
-    () => service.register({ organizationId: "org-1", name: "Invalid", repositoryUrls: ["http://example.com/repo"] }),
+  await assert.rejects(
+    service.register({ organizationId: "org-1", name: "Invalid", repositoryUrls: ["http://example.com/repo"] }),
     /https:\/\/github.com/,
   );
 });
 
-test("rejects blank project names", () => {
+test("rejects blank project names", async () => {
   const service = new ProjectService(new MemoryProjectRepository());
-  assert.throws(() => service.register({ organizationId: "org-1", name: "   " }), /Project name is required/);
+  await assert.rejects(service.register({ organizationId: "org-1", name: "   " }), /Project name is required/);
 });
