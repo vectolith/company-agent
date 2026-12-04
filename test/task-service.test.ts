@@ -12,6 +12,7 @@ class MemoryTaskRepository implements TaskRepository {
     this.tasks.set(task.id, task);
     return task;
   }
+  async getDetails(projectId: string, taskId: string) { const task = await this.getById(projectId, taskId); return task ? { task, description: "", input: {}, output: null, lastError: null, attempt: 0 } : null; }
   async getExecutionInput(): Promise<null> { return null; }
   async getById(projectId: string, taskId: string): Promise<Task | null> {
     const task = this.tasks.get(taskId);
