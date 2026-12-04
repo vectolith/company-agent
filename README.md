@@ -1,63 +1,67 @@
 # Vectolith Company Agent
 
-A central, persistent intelligence and execution system for Vectolith's projects. One agent identity operates across independently governed project contexts, combining company-wide knowledge with project-scoped permissions.
+A standalone, persistent company intelligence and execution platform. One agent identity operates across independently governed project contexts, combining shared organizational knowledge with project-scoped permissions.
 
-**Status: foundational scaffold.** This repository currently establishes architecture, contracts and initial database design. It is not yet a production-ready autonomous agent.
+**Current status: core foundation under active implementation.** Organization and project registry, PostgreSQL persistence, scoped memory, durable task transitions, approval records and audit writes have been implemented. The platform is not yet ready for unattended autonomous operation.
 
 ## Design principles
 
-- One agent identity and shared organizational intelligence.
+- One persistent agent identity and shared organizational memory.
 - Isolated project contexts and least-privilege execution.
-- PostgreSQL-backed durable state and auditable memory.
+- PostgreSQL-backed durable state and auditable decisions.
 - Provider-independent model and tool adapters.
-- Event-driven synchronization from connected systems.
-- Explicit authorization for consequential operations.
-- Evidence-based status: intended, attempted and completed are distinct states.
-- Zero-budget development: open-source software, local execution and legitimately free quotas only; no paid service is assumed.
+- Explicit approval for consequential operations.
+- Evidence-based status: intended, attempted and verified are distinct.
+- Zero-budget operation: open-source software, local execution and legitimate free quotas only.
 
-## Initial architecture
+## Architecture
 
 | Area | Responsibility |
 | --- | --- |
 | Intelligence core | Context assembly, reasoning, planning and verification |
-| Organization registry | Projects, repositories, dependencies and ownership |
-| Memory | Attributed facts, decisions, observations and retrieval |
-| Execution engine | Durable tasks, retries, cancellation and evidence |
-| Integration layer | GitHub, webhooks, CI and external services |
-| Policy layer | Project scopes, tool permissions and approvals |
-| API | Authenticated control plane for clients and integrations |
+| Registry | Organizations, projects and repository references |
+| Memory | Attributed company-wide and project-specific knowledge |
+| Execution | Durable tasks, retries, cancellation and evidence |
+| Integrations | GitHub, webhooks, CI and external systems |
+| Policy | Project scopes, capabilities and approval gates |
+| Control plane | Authenticated API and operator interface |
 
 ## Repository layout
 
 ```
 src/
+  db/           PostgreSQL connection
   domain/       Shared domain contracts
-  db/           PostgreSQL connection and persistence adapters
-  registry/     Organization and project registry services
-  execution/    Durable execution contracts
-  policy/       Authorization and approval contracts
-db/
-  migrations/   PostgreSQL schema migrations
-docs/
-  ARCHITECTURE.md
-  SECURITY.md
-  ROADMAP.md
+  execution/    Task state machine and persistence
+  memory/       Scoped memory services and persistence
+  policy/       Authorization and approval workflow
+  registry/     Organization and project registry
+  app.ts        Application service composition
+  health.ts     Database health probe
+db/migrations/  Versioned PostgreSQL schema
+docs/           Architecture, security and roadmap
+scripts/        Operational scripts
+test/           Automated unit tests
 ```
 
-## Development
+## Local development
 
-Requirements: Node.js 22 or newer and npm.
+Requirements: Node.js 22+, npm and PostgreSQL for database-backed operation.
 
 ```bash
 npm install
-npm run typecheck
-npm test
+npm run check
+cp .env.example .env
+# Set DATABASE_URL to a local PostgreSQL database.
+npm run migrate
 ```
 
-The current implementation includes a PostgreSQL adapter (`pg`) and in-memory service tests. PostgreSQL is optional for unit tests and required only for database-backed operation. Copy `.env.example` to `.env`, configure a local PostgreSQL database, then run `npm run migrate` to apply schema migrations. Create an organization through `OrganizationService` before registering projects. Never commit `.env` or credentials.
+Unit tests use in-memory repositories and do not require a running database. The PostgreSQL adapter uses the open-source `pg` driver. Never commit `.env` or credentials.
 
-## Current scope and limitations
+Create an organization with `OrganizationService`, then register projects under that organization. Construct the application services with `createCompanyAgentFromEnvironment()`.
 
-The current code provides organization/project persistence, policy primitives and task-state transitions. It does not yet connect to GitHub, run models, execute shell commands, deploy services, or provide a hosted API. Those capabilities must be implemented and tested incrementally. Do not configure production credentials or grant broad repository permissions to this scaffold.
+## Not yet production-ready
 
-See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md), and [Roadmap](docs/ROADMAP.md).
+GitHub synchronization, model orchestration, a durable worker/lease system, tool adapters, authenticated API, operator UI, deployment automation and end-to-end PostgreSQL tests remain outstanding. Do not grant broad repository permissions or run unattended write operations until those controls and tests are implemented.
+
+See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md) and [Roadmap](docs/ROADMAP.md).
