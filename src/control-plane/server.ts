@@ -34,6 +34,22 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
   return value as Record<string, unknown>;
 }
 
+function parseMemoryInput(body: Record<string, unknown>): { recordType: "fact" | "decision" | "observation" | "plan" | "summary"; content: string; sourceRef?: string; confidence?: number; verified?: boolean } | null {
+  const types = new Set(["fact", "decision", "observation", "plan", "summary"]);
+  if (typeof body.recordType !== "string" || !types.has(body.recordType) ||
+      typeof body.content !== "string" || !body.content.trim() || body.content.length > 30_000) return null;
+  if (body.sourceRef !== undefined && (typeof body.sourceRef !== "string" || body.sourceRef.length > 500)) return null;
+  if (body.confidence !== undefined && (typeof body.confidence !== "number" || body.confidence < 0 || body.confidence > 1)) return null;
+  if (body.verified !== undefined && typeof body.verified !== "boolean") return null;
+  return {
+    recordType: body.recordType as "fact" | "decision" | "observation" | "plan" | "summary",
+    content: body.content.trim(),
+    ...(typeof body.sourceRef === "string" ? { sourceRef: body.sourceRef } : {}),
+    ...(typeof body.confidence === "number" ? { confidence: body.confidence } : {}),
+    ...(typeof body.verified === "boolean" ? { verified: body.verified } : {}),
+  };
+}
+
 export function createControlPlaneServer(agent: CompanyAgent, config: ControlPlaneConfig): Server {
   if (config.bearerToken.length < 32) throw new Error("CONTROL_PLANE_TOKEN must contain at least 32 characters");
   if (!config.organizationId.trim()) throw new Error("COMPANY_ORGANIZATION_ID is required");
@@ -67,6 +83,19 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         return;
       }
       failedAuth.delete(remote);
+      if (request.method === "GET" && url.pathname === "/v1/memory") {
+        const limit = Number(url.searchParams.get("limit") ?? "100");
+        if (!Number.isInteger(limit) || limit < 1 || limit > 200) { send(response, 400, { error: "limit must be an integer from 1 to 200" }); return; }
+        send(response, 200, { memories: await agent.memory.recall({ organizationId: config.organizationId, limit }) });
+        return;
+      }
+      if (request.method === "POST" && url.pathname === "/v1/memory") {
+        const memoryInput = parseMemoryInput(await readJson(request));
+        if (!memoryInput) { send(response, 400, { error: "Invalid memory record" }); return; }
+        const memory = await agent.memory.remember({ organizationId: config.organizationId, ...memoryInput });
+        send(response, 201, { memory });
+        return;
+      }
       if (request.method === "GET" && url.pathname === "/v1/projects") {
         send(response, 200, { projects: await agent.projects.list(config.organizationId) });
         return;
@@ -111,6 +140,19 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
           const details = await agent.tasks.getDetails(project.id, nestedId);
           if (!details) { send(response, 404, { error: "Task not found" }); return; }
           send(response, 200, { task: details });
+          return;
+        }
+        if (request.method === "GET" && resource === undefined && url.pathname.endsWith("/memory")) { send(response, 404, { error: "Not found" }); return; }
+        if (request.method === "GET" && url.pathname === "/v1/projects/" + projectId + "/memory") {
+          const memories = await agent.memory.recall({ organizationId: config.organizationId, projectId, limit: 200 });
+          send(response, 200, { memories });
+          return;
+        }
+        if (request.method === "POST" && url.pathname === "/v1/projects/" + projectId + "/memory") {
+          const memoryInput = parseMemoryInput(await readJson(request));
+          if (!memoryInput) { send(response, 400, { error: "Invalid memory record" }); return; }
+          const memory = await agent.memory.remember({ organizationId: config.organizationId, projectId, ...memoryInput });
+          send(response, 201, { memory });
           return;
         }
         if (request.method === "GET" && resource === "tasks" && !nestedId) {
