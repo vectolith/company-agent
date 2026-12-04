@@ -101,7 +101,7 @@ export class AgentTaskWorker {
         if (leaseLost) throw new Error("Worker lease lost after planning; refusing tool execution");
         if (proposal.proposal.tool === "no_action") {
           await this.queue.complete(task.id, this.options.workerId, {
-            status: "no_action",
+            status: observations.length > 0 ? "completed" : "no_action",
             reason: proposal.proposal.reason,
             model: proposal.model,
             observations,
