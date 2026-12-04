@@ -19,10 +19,12 @@ test("sends non-streaming chat to local Ollama and returns usage metadata", asyn
   });
   const result = await provider.generate({
     model: "qwen-local",
+    contextWindow: 8_192,
     messages: [{ role: "user", content: "Status?" }],
   });
   assert.equal(requestedUrl, "http://127.0.0.1:11434/api/chat");
   assert.equal(requestBody.stream, false);
+  assert.equal((requestBody.options as { num_ctx: number }).num_ctx, 8_192);
   assert.equal(result.content, "Ready");
   assert.equal(result.inputTokens, 12);
 });
