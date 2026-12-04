@@ -6,7 +6,7 @@ import { validateCreateTask } from "./task-repository.js";
 export class TaskService {
   constructor(private readonly repository: TaskRepository) {}
 
-  create(input: CreateTaskInput): Promise<Task> {
+  async create(input: CreateTaskInput): Promise<Task> {
     validateCreateTask(input);
     return this.repository.create({ ...input, title: input.title.trim() });
   }
@@ -21,7 +21,7 @@ export class TaskService {
     return this.repository.list(projectId, limit);
   }
 
-  transition(input: {
+  async transition(input: {
     projectId: string;
     taskId: string;
     from: TaskStatus;
