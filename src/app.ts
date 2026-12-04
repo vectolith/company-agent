@@ -1,0 +1,36 @@
+import type { Pool } from "pg";
+import { createDatabaseFromEnvironment } from "./db/client.js";
+import { PostgresTaskRepository } from "./execution/postgres-task-repository.js";
+import { TaskService } from "./execution/task-service.js";
+import { PostgresMemoryRepository } from "./memory/postgres-memory-repository.js";
+import { MemoryService } from "./memory/memory-service.js";
+import { PostgresOrganizationRepository } from "./registry/organization-repository.js";
+import { OrganizationService } from "./registry/organization-service.js";
+import { PostgresProjectRepository } from "./registry/postgres-project-repository.js";
+import { ProjectService } from "./registry/project-service.js";
+import { PostgresApprovalRepository } from "./policy/postgres-approval-repository.js";
+import { ApprovalService } from "./policy/approval-service.js";
+
+export interface CompanyAgent {
+  organizations: OrganizationService;
+  projects: ProjectService;
+  tasks: TaskService;
+  memory: MemoryService;
+  approvals: ApprovalService;
+  close(): Promise<void>;
+}
+
+export function createCompanyAgent(pool: Pool): CompanyAgent {
+  return {
+    organizations: new OrganizationService(new PostgresOrganizationRepository(pool)),
+    projects: new ProjectService(new PostgresProjectRepository(pool)),
+    tasks: new TaskService(new PostgresTaskRepository(pool)),
+    memory: new MemoryService(new PostgresMemoryRepository(pool)),
+    approvals: new ApprovalService(new PostgresApprovalRepository(pool)),
+    close: () => pool.end(),
+  };
+}
+
+export function createCompanyAgentFromEnvironment(): CompanyAgent {
+  return createCompanyAgent(createDatabaseFromEnvironment());
+}
