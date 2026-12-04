@@ -32,7 +32,8 @@ A central, persistent intelligence and execution system for Vectolith's projects
 ```
 src/
   domain/       Shared domain contracts
-  registry/     Project registry contracts
+  db/           PostgreSQL connection and persistence adapters
+  registry/     Organization and project registry services
   execution/    Durable execution contracts
   policy/       Authorization and approval contracts
 db/
@@ -53,10 +54,10 @@ npm run typecheck
 npm test
 ```
 
-The first scaffold intentionally uses Node.js built-ins and TypeScript only. Database and provider adapters will be introduced behind interfaces with reproducible local tests.
+The current implementation includes a PostgreSQL adapter (`pg`) and in-memory service tests. PostgreSQL is optional for unit tests and required only for database-backed operation. Copy `.env.example` to `.env`, configure a local PostgreSQL database, then run `npm run migrate` to apply schema migrations. Create an organization through `OrganizationService` before registering projects. Never commit `.env` or credentials.
 
 ## Current scope and limitations
 
-The initial commit does not connect to GitHub, run models, execute shell commands, deploy services, or provide a hosted API. Those capabilities must be implemented and tested incrementally. Do not configure production credentials or grant broad repository permissions to this scaffold.
+The current code provides organization/project persistence, policy primitives and task-state transitions. It does not yet connect to GitHub, run models, execute shell commands, deploy services, or provide a hosted API. Those capabilities must be implemented and tested incrementally. Do not configure production credentials or grant broad repository permissions to this scaffold.
 
 See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md), and [Roadmap](docs/ROADMAP.md).
