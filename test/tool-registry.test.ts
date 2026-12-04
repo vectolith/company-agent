@@ -46,7 +46,7 @@ test("requires approval for high-impact tools and denies cross-project execution
     name: "repo.write", organizationId: "org-1", projectId: "project-a", principal, arguments: { content: "x" },
   }), /Explicit approval required/);
   await assert.rejects(registry.execute({
-    name: "repo.write", projectId: "project-b", principal, arguments: { content: "x" }, approvalGranted: true,
+    name: "repo.write", organizationId: "org-1", projectId: "project-b", principal, arguments: { content: "x" }, approvalGranted: true,
   }), /Project scope not granted/);
 });
 
