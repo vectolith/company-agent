@@ -11,6 +11,11 @@ export class TaskService {
     return this.repository.create({ ...input, title: input.title.trim() });
   }
 
+  getExecutionInput(projectId: string, taskId: string): Promise<{ organizationId: string; input: Record<string, unknown> } | null> {
+    if (!projectId.trim() || !taskId.trim()) throw new Error("Project and task IDs are required");
+    return this.repository.getExecutionInput(projectId, taskId);
+  }
+
   get(projectId: string, taskId: string): Promise<Task | null> {
     if (!projectId.trim() || !taskId.trim()) throw new Error("Project and task IDs are required");
     return this.repository.getById(projectId, taskId);
