@@ -101,6 +101,7 @@ export class AgentRuntime {
     if (input.proposal.proposal.tool === "no_action") throw new Error("No-action proposals cannot be executed");
     return this.tools.execute({
       name: input.proposal.proposal.tool,
+      organizationId: input.proposal.organizationId,
       projectId: input.proposal.projectId,
       principal: input.principal,
       arguments: input.proposal.proposal.arguments,
