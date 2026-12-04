@@ -24,12 +24,13 @@ test("model proposes a tool action but execution remains approval-gated", async 
   } as unknown as ContextAssembler;
   const tools = new ToolRegistry();
   let executions = 0;
+  let executedTaskId: string | undefined;
   tools.register({
     name: "docs.read", description: "Read docs", capability: "docs:read",
     risk: "high", requiresApproval: true, timeoutMilliseconds: 1000, maxOutputBytes: 100,
     validateInput: (value): value is { key: string } =>
       typeof value === "object" && value !== null && typeof (value as { key?: unknown }).key === "string",
-    execute: async () => { executions += 1; return { ok: true }; },
+    execute: async (_args, _signal, execution) => { executions += 1; executedTaskId = execution.taskId; return { ok: true }; },
   });
   let approved = false;
   const approvals = { isApprovedForAction: async (_projectId: string, _taskId: string, _approvalId: string, _action: string) => approved } as never;
@@ -44,6 +45,7 @@ test("model proposes a tool action but execution remains approval-gated", async 
   approved = true;
   await runtime.executeApproved({ proposal, principal, approvalId: "approval-1" });
   assert.equal(executions, 1);
+  assert.equal(executedTaskId, "task-1");
 });
 
 test("rejects malformed model proposals", async () => {
