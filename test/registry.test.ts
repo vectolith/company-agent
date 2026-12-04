@@ -49,5 +49,5 @@ test("rejects non-GitHub and non-HTTPS repository URLs", async () => {
 
 test("rejects blank project names", async () => {
   const service = new ProjectService(new MemoryProjectRepository());
-  await assert.rejects(service.register({ organizationId: "org-1", name: "   " }), /Project name is required/);
+  assert.throws(() => service.register({ organizationId: "org-1", name: "   " }), /Project name is required/);
 });
