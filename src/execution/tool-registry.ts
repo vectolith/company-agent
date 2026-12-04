@@ -19,7 +19,7 @@ export interface ToolExecutionResult {
 }
 
 export class ToolRegistry {
-  private readonly tools = new Map<string, RegisteredTool>();
+  private readonly tools = new Map<string, RegisteredTool<any, any>>();
 
   register(tool: RegisteredTool): void {
     if (!/^[a-z][a-z0-9_.-]{1,79}$/.test(tool.name)) throw new Error("Invalid tool name");
