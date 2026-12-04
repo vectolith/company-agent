@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: company-agent-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -42,5 +42,7 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: docker build -t vectolith/company-agent:ci .
+      - name: Inspect container healthcheck
+        run: docker inspect vectolith/company-agent:ci --format '{{json .Config.Healthcheck.Test}}'
       - name: Verify migrations are idempotent
         run: npm run migrate
