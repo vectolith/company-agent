@@ -1,0 +1,24 @@
+import type { ApprovalRepository, ApprovalRequestRecord } from "./approval-repository.js";
+
+export class ApprovalService {
+  constructor(private readonly repository: ApprovalRepository) {}
+
+  request(input: { projectId: string; taskId: string; action: string; reason: string; requestedBy: string }): Promise<ApprovalRequestRecord> {
+    if (![input.projectId, input.taskId, input.action, input.reason, input.requestedBy].every((value) => value.trim())) {
+      throw new Error("Project, task, action, reason and requester are required");
+    }
+    return this.repository.request(input);
+  }
+
+  decide(input: { projectId: string; approvalId: string; decision: "approved" | "rejected"; decidedBy: string }): Promise<ApprovalRequestRecord> {
+    if (![input.projectId, input.approvalId, input.decidedBy].every((value) => value.trim())) {
+      throw new Error("Project, approval and decision actor are required");
+    }
+    return this.repository.decide(input);
+  }
+
+  listPending(projectId: string): Promise<ApprovalRequestRecord[]> {
+    if (!projectId.trim()) throw new Error("projectId is required");
+    return this.repository.listPending(projectId);
+  }
+}
