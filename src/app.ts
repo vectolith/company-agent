@@ -6,6 +6,7 @@ import { PostgresWorkerQueue } from "./execution/postgres-worker-queue.js";
 import type { WorkerQueue } from "./execution/worker-queue.js";
 import { PostgresMemoryRepository } from "./memory/postgres-memory-repository.js";
 import { MemoryService } from "./memory/memory-service.js";
+import { ContextAssembler } from "./intelligence/context-assembler.js";
 import { PostgresOrganizationRepository } from "./registry/organization-repository.js";
 import { OrganizationService } from "./registry/organization-service.js";
 import { PostgresProjectRepository } from "./registry/postgres-project-repository.js";
@@ -19,6 +20,7 @@ export interface CompanyAgent {
   tasks: TaskService;
   workers: WorkerQueue;
   memory: MemoryService;
+  context: ContextAssembler;
   approvals: ApprovalService;
   close(): Promise<void>;
 }
@@ -29,7 +31,7 @@ export function createCompanyAgent(pool: Pool): CompanyAgent {
     projects: new ProjectService(new PostgresProjectRepository(pool)),
     tasks: new TaskService(new PostgresTaskRepository(pool)),
     workers: new PostgresWorkerQueue(pool),
-    memory: new MemoryService(new PostgresMemoryRepository(pool)),
+    memory,\n    context: new ContextAssembler(memory),
     approvals: new ApprovalService(new PostgresApprovalRepository(pool)),
     close: () => pool.end(),
   };
