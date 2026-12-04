@@ -15,7 +15,7 @@ function isSensitiveReadPath(path: string): boolean {
   const parts = path.toLowerCase().split("/");
   const name = parts.at(-1) ?? "";
   return parts.some((part) => part === ".env" || part.startsWith(".env.") || part === ".ssh" || part === "secrets" || part === ".npmrc" || part === ".pypirc") ||
-    /\\.(pem|key|p12|pfx)$/.test(name) || name === "id_rsa" || name === "id_ed25519";
+    /\.(pem|key|p12|pfx)$/.test(name) || name === "id_rsa" || name === "id_ed25519";
 }
 
 function validateFileInput(value: unknown): value is FileInput {
