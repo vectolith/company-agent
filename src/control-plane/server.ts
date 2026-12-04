@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { CompanyAgent } from "../app.js";
 
 export interface ControlPlaneConfig { bearerToken: string; organizationId: string; }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function authorized(request: IncomingMessage, expected: string): boolean {
   const header = request.headers.authorization;
@@ -16,6 +17,21 @@ function send(response: ServerResponse, status: number, payload: unknown): void 
   const body = JSON.stringify(payload);
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(body), "cache-control": "no-store", "x-content-type-options": "nosniff" });
   response.end(body);
+}
+
+async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+  if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) throw new Error("Content-Type must be application/json");
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > 16_384) throw new Error("Request body exceeds 16 KiB");
+    chunks.push(buffer);
+  }
+  const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("JSON body must be an object");
+  return value as Record<string, unknown>;
 }
 
 export function createControlPlaneServer(agent: CompanyAgent, config: ControlPlaneConfig): Server {
@@ -35,22 +51,52 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         return;
       }
       if (request.method === "GET" && url.pathname === "/v1/projects") {
-        const projects = await agent.projects.list(config.organizationId);
-        send(response, 200, { projects });
+        send(response, 200, { projects: await agent.projects.list(config.organizationId) });
         return;
       }
-      const taskMatch = /^\/v1\/projects\/([0-9a-f-]{36})\/tasks$/.exec(url.pathname);
-      if (request.method === "GET" && taskMatch) {
-        const project = await agent.projects.get(config.organizationId, taskMatch[1]!);
+      const projectMatch = /^\\/v1\\/projects\\/([0-9a-f-]{36})(?:\\/(tasks|approvals))?$/.exec(url.pathname);
+      if (projectMatch && !UUID.test(projectMatch[1]!)) { send(response, 400, { error: "Invalid project ID" }); return; }
+      if (projectMatch) {
+        const projectId = projectMatch[1]!;
+        const project = await agent.projects.get(config.organizationId, projectId);
         if (!project) { send(response, 404, { error: "Project not found" }); return; }
-        const tasks = await agent.tasks.list(project.id, 100);
-        send(response, 200, { tasks });
-        return;
+        const resource = projectMatch[2];
+        if (request.method === "GET" && resource === "tasks") {
+          send(response, 200, { tasks: await agent.tasks.list(project.id, 100) });
+          return;
+        }
+        if (request.method === "POST" && resource === "tasks") {
+          const body = await readJson(request);
+          if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 240) { send(response, 400, { error: "title must be 1–240 characters" }); return; }
+          const objective = typeof body.objective === "string" ? body.objective.trim() : body.title.trim();
+          if (!objective || objective.length > 12_000) { send(response, 400, { error: "objective must be 1–12000 characters" }); return; }
+          const key = request.headers["idempotency-key"];
+          if (Array.isArray(key) || (key && (key.length > 200 || !/^[a-zA-Z0-9._:-]+$/.test(key)))) { send(response, 400, { error: "Invalid Idempotency-Key" }); return; }
+          const task = await agent.tasks.create({ projectId, title: body.title.trim(), description: objective, input: { objective }, ...(key ? { idempotencyKey: key } : {}) });
+          send(response, 202, { task });
+          return;
+        }
+        if (request.method === "GET" && resource === "approvals") {
+          send(response, 200, { approvals: await agent.approvals.listPending(project.id) });
+          return;
+        }
+        const approvalMatch = /^\\/v1\\/projects\\/[0-9a-f-]{36}\\/approvals\\/([0-9a-f-]{36})$/.exec(url.pathname);
+        if (request.method === "POST" && approvalMatch) {
+          if (!UUID.test(approvalMatch[1]!)) { send(response, 400, { error: "Invalid approval ID" }); return; }
+          const body = await readJson(request);
+          if (body.decision !== "approved" && body.decision !== "rejected") { send(response, 400, { error: "decision must be approved or rejected" }); return; }
+          const approval = await agent.approvals.decide({ projectId, approvalId: approvalMatch[1]!, decision: body.decision, decidedBy: "control-plane-operator" });
+          send(response, 200, { approval });
+          return;
+        }
       }
       send(response, 404, { error: "Not found" });
-    } catch {
-      if (!response.headersSent) send(response, 500, { error: "Internal server error" });
-      else response.destroy();
+    } catch (error) {
+      if (!response.headersSent) {
+        const message = error instanceof Error ? error.message : "";
+        const status = /Content-Type|Request body|JSON body|JSON|Invalid|must be/.test(message) ? 400 : 500;
+        send(response, status, { error: status === 400 ? message : "Internal server error" });
+      } else response.destroy();
     }
   });
 }
