@@ -38,4 +38,5 @@ test("rejects unsafe file paths before calling GitHub", async () => {
   registerGitHubWriteTools({ registry, projects, client });
   const principal = { subjectId: "worker", projectIds: new Set(["project-1"]), capabilities: new Set(["github:write"]) };
   await assert.rejects(registry.execute({ name: "github.pull_request.create", organizationId: "org-1", projectId: "project-1", taskId: "task-1", principal, approvalGranted: true, arguments: { repositoryUrl: "https://github.com/org/repo", base: "main", branch: "agent/task", title: "Bad path", body: "", changes: [{ path: "../secrets.txt", content: "bad" }] } }), /schema validation/);
+  await assert.rejects(registry.execute({ name: "github.pull_request.create", organizationId: "org-1", projectId: "project-1", taskId: "task-1", principal, approvalGranted: true, arguments: { repositoryUrl: "https://github.com/org/repo", base: "main", branch: "agent/task", title: "Secret file", body: "", changes: [{ path: ".env.production", content: "TOKEN=secret" }] } }), /schema validation/);
 });
