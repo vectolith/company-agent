@@ -17,6 +17,7 @@ import { OllamaProvider } from "./models/ollama-provider.js";
 import { ToolRegistry } from "./execution/tool-registry.js";
 import { AgentRuntime } from "./intelligence/agent-runtime.js";
 import { GitHubClient } from "./integrations/github/client.js";
+import { checkHealth, type HealthStatus } from "./health.js";
 import { registerGitHubReadTools } from "./integrations/github/project-tools.js";
 
 export interface CompanyAgent {
@@ -30,6 +31,7 @@ export interface CompanyAgent {
   models: { local: OllamaProvider };
   tools: ToolRegistry;
   runtime: AgentRuntime;
+  health(): Promise<HealthStatus>;
   close(): Promise<void>;
 }
 
@@ -52,6 +54,7 @@ export function createCompanyAgent(pool: Pool): CompanyAgent {
     models,
     tools,
     runtime,
+    health: () => checkHealth(pool),
     close: () => pool.end(),
   };
 }
