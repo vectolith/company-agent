@@ -9,7 +9,7 @@ export interface RegisteredTool<Input = unknown, Output = unknown> {
   timeoutMilliseconds: number;
   maxOutputBytes: number;
   validateInput(value: unknown): value is Input;
-  execute(input: Input, signal: AbortSignal, context: { organizationId: string; projectId: string; principal: ExecutionPrincipal }): Promise<Output>;
+  execute(input: Input, signal: AbortSignal, context: { organizationId: string; projectId: string; taskId?: string; principal: ExecutionPrincipal }): Promise<Output>;
 }
 
 export interface ToolExecutionResult {
@@ -44,6 +44,7 @@ export class ToolRegistry {
     name: string;
     organizationId: string;
     projectId: string;
+    taskId?: string;
     principal: ExecutionPrincipal;
     arguments: unknown;
     approvalGranted?: boolean;
@@ -70,7 +71,7 @@ export class ToolRegistry {
     });
     const started = Date.now();
     try {
-      const output = await Promise.race([tool.execute(input.arguments, controller.signal, { organizationId: input.organizationId, projectId: input.projectId, principal: input.principal }), deadline]);
+      const output = await Promise.race([tool.execute(input.arguments, controller.signal, { organizationId: input.organizationId, projectId: input.projectId, taskId: input.taskId, principal: input.principal }), deadline]);
       let serialized: string;
       try { serialized = JSON.stringify(output); }
       catch { throw new Error("Tool output is not JSON-serializable"); }
