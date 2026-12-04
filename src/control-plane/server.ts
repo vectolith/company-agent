@@ -48,6 +48,9 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
       }
       const remote = request.socket.remoteAddress ?? "unknown";
       const now = Date.now();
+      if (failedAuth.size > 10_000) {
+        for (const [ip, entry] of failedAuth) if (entry.resetAt <= now) failedAuth.delete(ip);
+      }
       const attempts = failedAuth.get(remote);
       if (attempts && attempts.resetAt <= now) failedAuth.delete(remote);
       const current = failedAuth.get(remote);
