@@ -109,6 +109,7 @@ export class PostgresTaskRepository implements TaskRepository {
         `UPDATE tasks SET status = $3, updated_at = now(),
            last_error = CASE WHEN $3 = 'queued' THEN NULL ELSE last_error END,
            output = CASE WHEN $3 = 'queued' THEN '{}'::jsonb ELSE output END,
+           lease_owner = NULL, lease_expires_at = NULL, heartbeat_at = NULL,
            finished_at = CASE WHEN $3 IN ('succeeded','failed','cancelled') THEN now() ELSE NULL END
          WHERE project_id = $1 AND id = $2 AND status = $4
          RETURNING id, project_id, title, status, created_at, updated_at`,
