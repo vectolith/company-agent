@@ -1,0 +1,57 @@
+# Operations runbook
+
+## Deployment boundary
+
+The Compose deployment is a self-hosted baseline, not a managed high-availability topology. It binds the API to loopback on the host. Do not publish port 3000 directly to the internet. Remote access requires a TLS-terminating reverse proxy, network restrictions and operational monitoring.
+
+## First deployment
+
+1. Create a private .env from .env.example.
+2. Set a unique PostgreSQL password and a cryptographically random CONTROL_PLANE_TOKEN of at least 32 characters.
+3. Create the organization through the application service and set its UUID as COMPANY_ORGANIZATION_ID.
+4. Run docker compose up --build -d.
+5. Confirm GET http://127.0.0.1:3000/health returns HTTP 200.
+6. Pull and validate the chosen local Ollama model. Model selection, memory requirements and quality are deployment decisions; no model is pulled automatically.
+7. Verify that the GitHub token, if configured, has only read access to the intended repositories.
+
+## Backups
+
+Create a PostgreSQL custom-format backup with:
+
+    scripts/backup.sh
+
+The script creates a private backup file under backups/ and refuses to overwrite an existing file. Copy backups to a separate encrypted storage location. A backup stored only on the same host is not disaster recovery.
+
+Restore only after verifying the target environment and backup:
+
+    CONFIRM_RESTORE=YES scripts/restore.sh backups/company-agent-YYYYMMDDTHHMMSSZ.dump
+
+A restore replaces database objects. Perform a restore rehearsal in an isolated environment before relying on a backup. Back up the Ollama volume separately if model cache preservation is required.
+
+## Upgrades
+
+- Review migrations before deploying a new image.
+- Take and verify a backup before schema changes.
+- Deploy one application instance during migrations; the migration runner uses a PostgreSQL advisory lock.
+- Confirm migration completion, health status and CI evidence before routing traffic.
+- Migrations are forward-applied. No automatic downgrade is provided; recovery from a bad migration is restore-and-redeploy or a reviewed forward-fix.
+
+## Credentials
+
+- Never commit .env, database dumps or model caches.
+- Rotate the control-plane token by changing the secret and restarting the service; clients using the old token will be denied.
+- Use a dedicated least-privilege GitHub token limited to read access for registered repositories.
+- Set DATABASE_SSL=true when connecting to a PostgreSQL endpoint with a certificate chain trusted by the runtime.
+- Do not pass credentials in task prompts, memory records, model context or audit details.
+
+## Monitoring and recovery
+
+- Monitor /health and container restart counts.
+- Alert on repeated worker lease recovery, failed tasks, database connection errors and disk pressure.
+- Keep PostgreSQL storage, backup storage and Ollama model storage on persistent volumes.
+- Test host reboot recovery, database restore, model re-pull and credential rotation.
+- The current API does not expose an administrative task console or worker control endpoint. Use direct operator procedures only; do not infer that a task is running because it was accepted into the queue.
+
+## Release gate
+
+Production release still requires a threat-model review, TLS proxy configuration, tested backup restoration, secret rotation rehearsal, load/concurrency tests, worker orchestration and end-to-end acceptance of the complete task lifecycle.
