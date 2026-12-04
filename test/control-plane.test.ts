@@ -28,10 +28,10 @@ test("protects project data with constant-time bearer authentication", async () 
     assert.deepEqual(await allowed.json(), { projects: [{ id: "project-1" }] });
     const health = await fetch(base + "/health");
     assert.equal(health.status, 200);
+    const headers = { authorization: "Bearer " + token, "content-type": "application/json" };
     const projectCreate = await fetch(base + "/v1/projects", { method: "POST", headers, body: JSON.stringify({ name: "Vectolith Core", repositoryUrls: ["https://github.com/vectolith/company-agent"] }) });
     assert.equal(projectCreate.status, 201);
     const projectId = "123e4567-e89b-42d3-a456-426614174000";
-    const headers = { authorization: "Bearer " + token, "content-type": "application/json" };
     const created = await fetch(base + "/v1/projects/" + projectId + "/tasks", { method: "POST", headers: { ...headers, "idempotency-key": "task-once" }, body: JSON.stringify({ title: "Review repository", objective: "Inspect open issues" }) });
     assert.equal(created.status, 202);
     const taskDetails = await fetch(base + "/v1/projects/" + projectId + "/tasks/123e4567-e89b-42d3-a456-426614174002", { headers: { authorization: "Bearer " + token } });
