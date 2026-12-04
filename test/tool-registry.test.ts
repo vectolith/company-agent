@@ -23,7 +23,7 @@ test("executes a validated low-risk tool inside its project scope", async () => 
     execute: async ({ path }) => ({ path }),
   });
   const result = await registry.execute({
-    name: "repo.read", projectId: "project-a", principal, arguments: { path: "README.md" },
+    name: "repo.read", organizationId: "org-1", projectId: "project-a", principal, arguments: { path: "README.md" },
   });
   assert.deepEqual(result.output, { path: "README.md" });
 });
@@ -43,7 +43,7 @@ test("requires approval for high-impact tools and denies cross-project execution
     execute: async () => ({ ok: true }),
   });
   await assert.rejects(registry.execute({
-    name: "repo.write", projectId: "project-a", principal, arguments: { content: "x" },
+    name: "repo.write", organizationId: "org-1", projectId: "project-a", principal, arguments: { content: "x" },
   }), /Explicit approval required/);
   await assert.rejects(registry.execute({
     name: "repo.write", projectId: "project-b", principal, arguments: { content: "x" }, approvalGranted: true,
@@ -64,6 +64,6 @@ test("rejects oversized tool output", async () => {
     execute: async () => ({ value: "too large" }),
   });
   await assert.rejects(registry.execute({
-    name: "repo.large", projectId: "project-a", principal, arguments: null,
+    name: "repo.large", organizationId: "org-1", projectId: "project-a", principal, arguments: null,
   }), /output exceeded/);
 });
