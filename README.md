@@ -1,17 +1,17 @@
 # Vectolith Company Agent
 
-A standalone, persistent company intelligence and execution platform. One agent identity operates across independently governed project contexts, combining shared organizational knowledge with project-scoped permissions.
+A private, company-wide autonomous agent for Vectolith. It works on the owner's projects and repositories: understanding project state, planning and executing engineering work, maintaining durable context, coordinating tasks and reporting verified outcomes. It is an internal working agent, not a public product, customer-facing SaaS, or multi-tenant platform.
 
-**Current status: production hardening in progress; not approved for production deployment.** Organization and project registry, PostgreSQL persistence, scoped memory, durable task transitions, approval records, audit writes, worker leases, local Ollama inference adapter, authorization-first context assembly and a bounded policy-enforced tool registry have been implemented. The platform is not yet ready for unattended autonomous operation.
+**Current status: production hardening in progress; not approved for unattended production operation.** Organization and project registry, PostgreSQL persistence, scoped memory, durable task transitions, approval records, audit writes, worker leases, local Ollama inference adapter, authorization-first context assembly and a bounded policy-enforced tool registry have been implemented.
 
-## Design principles
+## Operating model
 
-- One persistent agent identity and shared organizational memory.
-- Isolated project contexts and least-privilege execution.
-- PostgreSQL-backed durable state and auditable decisions.
-- Provider-independent model and tool adapters.
-- Explicit approval for consequential operations.
-- Evidence-based status: intended, attempted and verified are distinct.
+- One private agent identity acting for the Vectolith owner.
+- Shared company context, with isolated project-specific context and permissions.
+- Projects and repositories are registered dynamically; no hardcoded project catalogue.
+- Durable tasks, retries, cancellation, approval gates and execution evidence.
+- Direct work against connected project repositories and their source-of-truth systems.
+- Owner-controlled credentials and explicit approval for consequential actions.
 - Zero-budget operation: open-source software, local execution and legitimate free quotas only.
 
 ## Architecture
@@ -19,12 +19,12 @@ A standalone, persistent company intelligence and execution platform. One agent 
 | Area | Responsibility |
 | --- | --- |
 | Intelligence core | Context assembly, reasoning, planning and verification |
-| Registry | Organizations, projects and repository references |
+| Registry | Company and project records, repository references |
 | Memory | Attributed company-wide and project-specific knowledge |
 | Execution | Durable tasks, retries, cancellation and evidence |
-| Integrations | GitHub, webhooks, CI and external systems |
+| Integrations | GitHub, CI and other project systems |
 | Policy | Project scopes, capabilities and approval gates |
-| Control plane | Authenticated API and operator interface |
+| Control plane | Private owner-operated API and approval interface |
 
 ## Repository layout
 
@@ -35,11 +35,11 @@ src/
   execution/    Task state machine, leased workers, task processor, tool registry and persistence
   memory/       Scoped memory services and persistence
   policy/       Authorization and approval workflow
-  registry/     Organization and project registry
-  control-plane/ Authenticated HTTP API
+  registry/     Company and project registry
+  control-plane/ Private authenticated API
   integrations/github/ Project-scoped GitHub reads, CI status and approval-gated PR adapters
   app.ts        Application service composition
-  server.ts     Authenticated control-plane entrypoint
+  server.ts     Control-plane entrypoint
   worker.ts     Standalone durable task worker
   health.ts     Database health probe
   models/       Provider contract and local Ollama adapter
@@ -47,12 +47,12 @@ src/
 db/migrations/  Versioned PostgreSQL schema
 docs/           Architecture, security and roadmap
 scripts/        Operational scripts
-test/           Automated unit tests
+test/           Automated unit and integration tests
 ```
 
 ## Local development
 
-Requirements: Node.js 22+, npm and PostgreSQL for database-backed operation. Docker Compose is provided for self-hosted local deployment.
+Requirements: Node.js 22+, npm and PostgreSQL for database-backed operation. Docker Compose is provided for self-hosted operation.
 
 ```bash
 npm install
@@ -64,14 +64,14 @@ npm run migrate
 
 Unit tests use in-memory repositories and do not require a running database. The PostgreSQL adapter uses the open-source `pg` driver. Never commit `.env` or credentials.
 
-Create an organization with `OrganizationService`, then register projects under that organization. Construct the application services with `createCompanyAgentFromEnvironment()`.
+Register projects under the company organization. The agent discovers its working scope from these records rather than a fixed project list.
 
-## Self-hosted container deployment
+## Self-hosted operation
 
-Copy `.env.example` to `.env`, set a strong `CONTROL_PLANE_TOKEN` (at least 32 characters), `POSTGRES_PASSWORD`, `AGENT_MODEL`, and the UUID in `COMPANY_ORGANIZATION_ID`. Start Ollama with `docker compose up -d ollama`, pull the exact model tag with `docker compose exec ollama ollama pull "$AGENT_MODEL"`, then run `docker compose up --build -d`. The API is bound to `127.0.0.1:3000`; place a TLS-terminating reverse proxy in front of it before remote access. Migrations run before the API starts. A separate worker processes durable tasks. Keep `.env` private and back up the PostgreSQL and Ollama volumes.
+Copy `.env.example` to `.env`, set a strong `CONTROL_PLANE_TOKEN` (at least 32 characters), `POSTGRES_PASSWORD`, `AGENT_MODEL`, and the UUID in `COMPANY_ORGANIZATION_ID`. Start Ollama with `docker compose up -d ollama`, pull the exact model tag with `docker compose exec ollama ollama pull "$AGENT_MODEL"`, then run `docker compose up --build -d`. The API is bound to `127.0.0.1:3000`; keep it private. If remote owner access is required, put a TLS-terminating reverse proxy in front of it. Migrations run before the API starts. A separate worker processes durable tasks. Keep `.env` private and back up the PostgreSQL and Ollama volumes.
 
-## Not yet production-ready
+## Operational limitations
 
-The control plane is protected by a static bearer token and supports project-scoped task submission, task listing and approval decisions. A separate worker uses a configured local Ollama model. Low-risk tools execute automatically; elevated-risk proposals are persisted and paused until an operator approves the exact task-bound action, after which the worker resumes that saved proposal. GitHub reads and approval-gated branch/commit/pull-request creation are restricted to repositories registered to a project. File reads are size-bounded; PR proposals require durable task-bound approval and use compensating branch cleanup on failure. This is not yet a production sandbox or a complete autonomous engineering agent. Do not enable unattended write operations. Production release remains blocked pending repeatable CI, external security review, backup/restore rehearsal, operational monitoring, worker fault-injection tests and end-to-end task execution tests.
+The control plane currently uses one owner-held static bearer token. It is not designed as a public account system or multi-customer identity service. The worker uses a configured local Ollama model. Low-risk tools execute automatically; elevated-risk proposals are persisted and paused until the owner approves the exact task-bound action. GitHub operations are restricted to repositories registered to a project. This is not yet a production sandbox or a fully verified autonomous engineering system. Do not enable unattended write operations until cancellation/idempotency, sandboxing, backup/restore rehearsal, worker fault-injection, monitoring and end-to-end task execution are verified.
 
 See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md), [Operations](docs/OPERATIONS.md) and [Roadmap](docs/ROADMAP.md).
