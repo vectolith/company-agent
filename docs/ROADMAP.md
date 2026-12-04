@@ -1,15 +1,15 @@
 # Roadmap
 
-The project is not ready for unattended operation until every production-readiness gate is met and verified.
+The agent is a private owner-operated system for working across Vectolith projects. It is not a public product or multi-tenant service. Unattended operation remains blocked until the relevant safety and reliability gates are implemented and verified.
 
 ## Foundation and persistence
 - [x] Define mission, boundaries and architecture
 - [x] Domain contracts and task state machine
 - [x] Deny-by-default authorization primitive
 - [x] PostgreSQL connection and migration runner
-- [x] Organization and project registry
+- [x] Company and project registry
 - [x] Durable task repository and transactional transition audit
-- [x] Organization-wide and project-scoped memory repositories
+- [x] Company-wide and project-scoped memory repositories
 - [x] Approval request/decision persistence and task resumption
 - [x] Application service composition
 - [ ] Clean-checkout typecheck, test, production build and container build run (latest revision must pass CI)
@@ -23,7 +23,7 @@ The project is not ready for unattended operation until every production-readine
 - [ ] Execution evidence records and immutable audit query API
 - [x] Tool registry, input validation, hard timeouts, output limits and policy gates
 - [ ] OS-level sandbox boundaries and process isolation
-- [ ] Secret redaction and structured operational logging
+- [x] Secret redaction and structured operational logging (pattern-based; not comprehensive DLP)
 
 ## Intelligence
 - [x] Provider-neutral model interface
@@ -34,23 +34,23 @@ The project is not ready for unattended operation until every production-readine
 - [ ] Cross-project reasoning with project isolation
 - [ ] Explicit model/tool budgets and deterministic fallback behaviour
 
-## Integrations
+## Project integrations
 - [x] Project-scoped GitHub repository, issue, pull-request and bounded file-read adapters
 - [x] Read-only workflow-run and commit check-run status queries
 - [ ] Webhook-driven synchronization and delivery deduplication
 - [x] Approval-gated GitHub write adapter for branch creation, bounded file commits and pull requests
 - [x] Durable approval verification bound to exact task, tool and argument digest
 - [x] Project-scoped approval inbox and decision API with exact proposal resumption
-- [ ] Operator UI
+- [ ] Additional project-system adapters based on actual working needs
 
-## Product interface and operations
-- [x] Authenticated API for task submission, result retrieval and approvals with constant-time bearer token verification
-- [ ] Session model, operator roles and token rotation
-- [ ] Operator dashboard and approval inbox
+## Private owner interface and operations
+- [x] Private authenticated API for project registration, task submission, results, memory and approval decisions
+- [ ] Owner-facing project/task/approval dashboard
+- [ ] Credential rotation and revocation procedure
 - [x] Database health endpoint and graceful shutdown
 - [x] Backup/restore scripts and operational runbook (restore rehearsal still required)
 - [x] Self-hosted Docker Compose deployment baseline
-- [ ] Production reverse-proxy/TLS hardening and deployment validation
+- [ ] Private remote-access TLS hardening and deployment validation
 - [ ] Security review, threat model and end-to-end acceptance suite
 
 No capability is complete until implementation, automated tests and operational evidence exist.
