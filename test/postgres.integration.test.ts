@@ -49,6 +49,7 @@ test("PostgreSQL repositories preserve project isolation, leases, approvals and 
   } finally {
     if (projectId) {
       await pool.query("DELETE FROM audit_events WHERE organization_id = $1", [organization.id]);
+      await pool.query("DELETE FROM memory_records WHERE organization_id = $1", [organization.id]);
       await pool.query("DELETE FROM approval_requests WHERE task_id IN (SELECT id FROM tasks WHERE project_id = $1)", [projectId]);
       await pool.query("DELETE FROM tasks WHERE project_id = $1", [projectId]);
       await pool.query("DELETE FROM projects WHERE id = $1", [projectId]);
