@@ -2,7 +2,7 @@
 
 A standalone, persistent company intelligence and execution platform. One agent identity operates across independently governed project contexts, combining shared organizational knowledge with project-scoped permissions.
 
-**Current status: core foundation under active implementation.** Organization and project registry, PostgreSQL persistence, scoped memory, durable task transitions, approval records, audit writes, worker leases, local Ollama inference adapter, authorization-first context assembly and a bounded policy-enforced tool registry have been implemented. The platform is not yet ready for unattended autonomous operation.
+**Current status: production hardening in progress; not approved for production deployment.** Organization and project registry, PostgreSQL persistence, scoped memory, durable task transitions, approval records, audit writes, worker leases, local Ollama inference adapter, authorization-first context assembly and a bounded policy-enforced tool registry have been implemented. The platform is not yet ready for unattended autonomous operation.
 
 ## Design principles
 
@@ -36,6 +36,8 @@ src/
   memory/       Scoped memory services and persistence
   policy/       Authorization and approval workflow
   registry/     Organization and project registry
+  control-plane/ Authenticated read-only HTTP API
+  integrations/github/ Read-only project-scoped GitHub adapters
   app.ts        Application service composition
   health.ts     Database health probe
   models/       Provider contract and local Ollama adapter
@@ -48,7 +50,7 @@ test/           Automated unit tests
 
 ## Local development
 
-Requirements: Node.js 22+, npm and PostgreSQL for database-backed operation.
+Requirements: Node.js 22+, npm and PostgreSQL for database-backed operation. Docker Compose is provided for self-hosted local deployment.
 
 ```bash
 npm install
@@ -62,8 +64,12 @@ Unit tests use in-memory repositories and do not require a running database. The
 
 Create an organization with `OrganizationService`, then register projects under that organization. Construct the application services with `createCompanyAgentFromEnvironment()`.
 
+## Self-hosted container deployment
+
+Copy `.env.example` to `.env`, set a strong `CONTROL_PLANE_TOKEN` (at least 32 characters), `POSTGRES_PASSWORD`, and the UUID in `COMPANY_ORGANIZATION_ID`. Then run `docker compose up --build -d`. The control plane is bound to `127.0.0.1:3000`; place a TLS-terminating reverse proxy in front of it before remote access. Migrations run before the API starts. Pull the desired local model into Ollama separately, for example with `docker compose exec ollama ollama pull <model>`. Keep `.env` private and back up the PostgreSQL and Ollama volumes.
+
 ## Not yet production-ready
 
-The worker lease and tool-registry foundations exist, but the full agent runtime, GitHub integration, authenticated API, operator UI, deployment automation and end-to-end PostgreSQL tests remain outstanding. The tool registry is a controlled execution boundary, not yet a production sandbox. Do not grant broad repository permissions or run unattended write operations until those controls and tests are implemented.
+The current control plane is read-only and protected by a static bearer token. GitHub integration is read-only and restricted to repositories registered to a project. Durable approval verification binds approvals to the exact tool and argument digest. These controls do not yet constitute a production sandbox or a complete autonomous worker. Do not enable unattended write operations. Production release remains blocked pending green PostgreSQL-backed CI, container build verification, external security review, backup/restore rehearsal, operational monitoring, and end-to-end task execution tests.
 
 See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md) and [Roadmap](docs/ROADMAP.md).
