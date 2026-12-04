@@ -3,9 +3,9 @@
   "compilerOptions": {
     "noEmit": false,
     "declaration": false,
-    "rootDir": "src",
+    "rootDir": ".",
     "outDir": "dist"
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "scripts/**/*.ts"],
   "exclude": ["test/**/*.ts"]
 }
