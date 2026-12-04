@@ -2,6 +2,7 @@ import type { Project, ProjectStatus } from "../domain/types.js";
 
 export interface CreateProjectInput {
   organizationId: string;
+  actorId?: string;
   name: string;
   description?: string;
   status?: ProjectStatus;
