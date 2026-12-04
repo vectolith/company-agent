@@ -68,6 +68,7 @@ export class AgentTaskWorker {
       const proposal = await this.runtime.propose({
         organizationId: work.organizationId,
         projectId: task.projectId,
+        taskId: task.id,
         principal,
         modelName: this.options.modelName,
         objective,
