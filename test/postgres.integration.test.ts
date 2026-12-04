@@ -64,6 +64,7 @@ test("PostgreSQL repositories preserve project isolation, leases, approvals and 
     const clearedProposal = await tasks.getExecutionInput(project.id, proposalTask.id);
     assert.equal(clearedProposal?.pendingProposal, undefined);
     assert.equal(clearedProposal?.pendingApprovalId, undefined);
+    assert.equal(await approvals.isApprovedForAction(project.id, proposalTask.id, proposalApproval.id, exactAction), false);
     const retryTask = await tasks.create({ projectId: project.id, title: "retry integration task", idempotencyKey: crypto.randomUUID() });
     const firstClaim = await workers.claimNext("retry-worker-1", 10_000);
     assert.equal(firstClaim?.id, retryTask.id);
