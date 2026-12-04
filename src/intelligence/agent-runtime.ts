@@ -12,6 +12,7 @@ export interface ProposedAction {
 }
 
 export interface AgentProposal {
+  taskId: string;
   projectId: string;
   organizationId: string;
   model: string;
@@ -60,6 +61,7 @@ export class AgentRuntime {
   async propose(input: {
     organizationId: string;
     projectId: string;
+    taskId: string;
     principal: ExecutionPrincipal;
     modelName: string;
     objective: string;
@@ -98,6 +100,7 @@ export class AgentRuntime {
     return {
       organizationId: input.organizationId,
       projectId: input.projectId,
+      taskId: input.taskId,
       model: result.model,
       proposal: parseProposal(result.content),
       contextRecordCount: context.records.length,
@@ -133,7 +136,7 @@ export class AgentRuntime {
   }): Promise<ToolExecutionResult> {
     if (input.proposal.proposal.tool === "no_action") throw new Error("No-action proposals cannot be executed");
     const action = this.approvalAction(input.proposal);
-    const approved = await this.approvals.isApprovedForAction(input.proposal.projectId, input.approvalId, action);
+    const approved = await this.approvals.isApprovedForAction(input.proposal.projectId, input.proposal.taskId, input.approvalId, action);
     if (!approved) throw new Error("A matching durable project-scoped approval is required");
     return this.tools.execute({
       name: input.proposal.proposal.tool,
