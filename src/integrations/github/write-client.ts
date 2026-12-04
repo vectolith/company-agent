@@ -1,0 +1,92 @@
+export interface GitHubFileChange {
+  path: string;
+  content: string;
+  message?: string;
+}
+
+export interface CreatePullRequestInput {
+  owner: string;
+  repository: string;
+  base: string;
+  branch: string;
+  title: string;
+  body: string;
+  changes: GitHubFileChange[];
+}
+
+interface GitHubRefResponse { object?: { sha?: string }; }
+interface GitHubContentResponse { sha?: string; type?: string; }
+interface GitHubPullRequestResponse { number?: number; html_url?: string; }
+
+export class GitHubWriteClient {
+  private readonly fetcher: typeof fetch;
+  private readonly timeout: number;
+
+  constructor(private readonly token: string, options: { fetchImplementation?: typeof fetch; timeoutMilliseconds?: number } = {}) {
+    if (!token.trim()) throw new Error("A GitHub write token is required");
+    this.fetcher = options.fetchImplementation ?? fetch;
+    this.timeout = Math.max(1_000, Math.min(30_000, options.timeoutMilliseconds ?? 10_000));
+  }
+
+  private async request<T>(path: string, method = "GET", body?: unknown, allowNotFound = false): Promise<T | null> {
+    if (!path.startsWith("/repos/") || path.startsWith("//") || path.includes("..")) throw new Error("Invalid GitHub API path");
+    const response = await this.fetcher("https://api.github.com" + path, {
+      method,
+      redirect: "error",
+      headers: {
+        accept: "application/vnd.github+json",
+        "content-type": "application/json",
+        "x-github-api-version": "2022-11-28",
+        "user-agent": "vectolith-company-agent",
+        authorization: "Bearer " + this.token,
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(this.timeout),
+    });
+    if (allowNotFound && response.status === 404) return null;
+    if (!response.ok) {
+      const requestId = response.headers.get("x-github-request-id");
+      throw new Error("GitHub write API returned HTTP " + response.status + (requestId ? " (request " + requestId + ")" : ""));
+    }
+    if (response.status === 204) return {} as T;
+    return await response.json() as T;
+  }
+
+  async createPullRequest(input: CreatePullRequestInput): Promise<{ number: number; url: string; branch: string; base: string; filesChanged: number }> {
+    const root = "/repos/" + encodeURIComponent(input.owner) + "/" + encodeURIComponent(input.repository);
+    const baseRef = await this.request<GitHubRefResponse>(root + "/git/ref/heads/" + encodeURIComponent(input.base));
+    const baseSha = baseRef?.object?.sha;
+    if (!baseSha) throw new Error("Base branch reference returned no commit SHA");
+    const existingBranch = await this.request<GitHubRefResponse>(root + "/git/ref/heads/" + encodeURIComponent(input.branch), "GET", undefined, true);
+    if (existingBranch) throw new Error("Refusing to overwrite an existing branch");
+    await this.request(root + "/git/refs", "POST", { ref: "refs/heads/" + input.branch, sha: baseSha });
+    let pullRequestCreated = false;
+    try {
+      for (const change of input.changes) {
+        const contentPath = change.path.split("/").map(encodeURIComponent).join("/");
+        const existing = await this.request<GitHubContentResponse>(root + "/contents/" + contentPath + "?ref=" + encodeURIComponent(input.branch), "GET", undefined, true);
+        if (existing && existing.type !== "file") throw new Error("Only regular files can be updated");
+        await this.request(root + "/contents/" + contentPath, "PUT", {
+          message: change.message ?? "Update " + change.path,
+          content: Buffer.from(change.content, "utf8").toString("base64"),
+          branch: input.branch,
+          ...(existing?.sha ? { sha: existing.sha } : {}),
+        });
+      }
+      const pr = await this.request<GitHubPullRequestResponse>(root + "/pulls", "POST", {
+        title: input.title,
+        body: input.body,
+        head: input.branch,
+        base: input.base,
+      });
+      if (!pr?.html_url || typeof pr.number !== "number") throw new Error("GitHub did not return a pull request URL and number");
+      pullRequestCreated = true;
+      return { number: pr.number, url: pr.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };
+    } catch (error) {
+      if (!pullRequestCreated) {
+        try { await this.request(root + "/git/refs/heads/" + encodeURIComponent(input.branch), "DELETE"); } catch { /* preserve original error; branch cleanup is best effort */ }
+      }
+      throw error;
+    }
+  }
+}
