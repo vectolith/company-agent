@@ -8,6 +8,7 @@ import type { ApprovalService } from "../policy/approval-service.js";
 export interface AgentTaskWorkerOptions {
   workerId: string;
   modelName: string;
+  logger?: (entry: Record<string, unknown>) => void;
 }
 
 function isAgentProposal(value: unknown): value is AgentProposal {
@@ -55,9 +56,14 @@ export class AgentTaskWorker {
     if (!options.workerId.trim() || !options.modelName.trim()) throw new Error("Worker ID and model name are required");
   }
 
+  private log(event: string, fields: Record<string, unknown> = {}): void {
+    this.options.logger?.({ timestamp: new Date().toISOString(), event, workerId: this.options.workerId, ...fields });
+  }
+
   async processOne(): Promise<boolean> {
     const task = await this.queue.claimNext(this.options.workerId, 180_000);
     if (!task) return false;
+    this.log("task.claimed", { taskId: task.id, projectId: task.projectId });
     let leaseLost = false;
     const heartbeat = setInterval(() => {
       void this.queue.heartbeat(task.id, this.options.workerId, 180_000)
@@ -94,8 +100,10 @@ export class AgentTaskWorker {
           approvalId: work.pendingApprovalId,
         });
         observations.push({ tool: result.tool, output: boundObservation(result.output) });
+        this.log("task.tool_completed", { taskId: task.id, projectId: task.projectId, tool: result.tool, step: step + 1 });
         if (observations.length >= 5) {
           await this.queue.complete(task.id, this.options.workerId, { status: "step_limit_reached", observations, stepsCompleted: observations.length });
+          this.log("task.approval_resumed", { taskId: task.id, projectId: task.projectId, tool: result.tool });
           return true;
         }
       }
@@ -133,6 +141,7 @@ export class AgentTaskWorker {
             requestedBy: principal.subjectId,
             proposal: { ...proposal, observations: observations.slice(-5) },
           });
+          this.log("task.awaiting_approval", { taskId: task.id, projectId: task.projectId, tool: proposal.proposal.tool });
           return true;
         }
         const result = await this.runtime.executeProposed({ proposal, principal });
@@ -145,6 +154,7 @@ export class AgentTaskWorker {
             stepsCompleted: observations.length,
             reason: "The bounded five-step execution budget was exhausted",
           });
+          this.log("task.completed", { taskId: task.id, projectId: task.projectId, status: "step_limit_reached", stepsCompleted: observations.length });
           return true;
         }
       }
@@ -152,7 +162,10 @@ export class AgentTaskWorker {
     } catch (error) {
       if (!leaseLost) {
         const message = error instanceof Error ? error.message : "Unknown worker error";
+        this.log("task.failed_or_retrying", { taskId: task.id, projectId: task.projectId, error: message.slice(0, 240) });
         await this.queue.fail(task.id, this.options.workerId, message);
+      } else {
+        this.log("task.lease_lost", { taskId: task.id, projectId: task.projectId });
       }
       return true;
     } finally {
