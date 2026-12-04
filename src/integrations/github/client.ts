@@ -33,7 +33,7 @@ export class GitHubClient {
     const result = await this.request<{ type?: string; path?: string; sha?: string; size?: number; content?: string; encoding?: string; html_url?: string }>("/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/contents/" + safePath + "?ref=" + encodeURIComponent(ref));
     if (result.type !== "file" || result.encoding !== "base64" || typeof result.content !== "string" || typeof result.sha !== "string") throw new Error("GitHub path is not a readable regular file");
     if ((result.size ?? 0) > 100_000) throw new Error("GitHub file exceeds the 100 KiB read limit");
-    return { path: result.path ?? path, sha: result.sha, content: Buffer.from(result.content.replace(/\\n/g, ""), "base64").toString("utf8"), html_url: result.html_url ?? "", size: result.size ?? 0 };
+    return { path: result.path ?? path, sha: result.sha, content: Buffer.from(result.content.replace(/\s/g, ""), "base64").toString("utf8"), html_url: result.html_url ?? "", size: result.size ?? 0 };
   }
 }
 
