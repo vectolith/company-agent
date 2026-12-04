@@ -30,6 +30,7 @@ export class TaskService {
     details?: Record<string, unknown>;
   }): Promise<Task> {
     if (!input.actorId.trim()) throw new Error("actorId is required");
+    if (input.to === "running") throw new Error("Only the worker queue may claim a task");
     if (!canTransition(input.from, input.to)) throw new Error(`Invalid task transition: ${input.from} -> ${input.to}`);
     return this.repository.transition(input);
   }
