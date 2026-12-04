@@ -89,6 +89,13 @@ export class PostgresApprovalRepository implements ApprovalRepository {
     }
   }
 
+  async isApprovedForAction(projectId: string, approvalId: string, action: string): Promise<boolean> {
+    const result = await this.pool.query(
+      "SELECT 1 FROM approval_requests ar JOIN tasks t ON t.id = ar.task_id WHERE ar.id = $1 AND t.project_id = $2 AND ar.action = $3 AND ar.decision = 'approved'",
+      [approvalId, projectId, action],
+    );
+    return result.rowCount === 1;
+  }
   async listPending(projectId: string): Promise<ApprovalRequestRecord[]> {
     const result = await this.pool.query<ApprovalRow>(
       `SELECT ar.id, ar.task_id, ar.action, ar.reason, ar.requested_by, ar.requested_at, ar.decision, ar.decided_by, ar.decided_at
