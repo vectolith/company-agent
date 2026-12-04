@@ -58,10 +58,11 @@ test("worker resumes the exact persisted proposal only after durable approval", 
   const saved = proposal("github.repository.write");
   const queue = { claimNext: async () => task(), complete: async (_id: string, _worker: string, output: Record<string, unknown>) => { completed = output; return task(); }, fail: async () => task() } as never;
   const tasks = { getExecutionInput: async () => ({ organizationId: "org-1", input: {}, pendingProposal: saved, pendingApprovalId: "approval-1" }) } as never;
-  const runtime = { executeApproved: async (input: { proposal: AgentProposal; principal: unknown; approvalId: string }) => { executedApprovalId = input.approvalId; assert.deepEqual(input.proposal, saved); return { tool: "github.repository.write", output: { changed: true }, durationMilliseconds: 4 }; } } as never;
+  const runtime = { executeApproved: async (input: { proposal: AgentProposal; principal: unknown; approvalId: string }) => { executedApprovalId = input.approvalId; assert.deepEqual(input.proposal, saved); return { tool: "github.repository.write", output: { changed: true }, durationMilliseconds: 4 }; }, propose: async () => ({ ...saved, proposal: { tool: "no_action", arguments: null, reason: "PR created" } }) } as never;
   const approvals = { request: async () => { throw new Error("must not request a second approval"); } } as never;
   const worker = new AgentTaskWorker(queue, tasks, runtime, { describe: () => [] } as never, approvals, { workerId: "worker-1", modelName: "local-model" });
   await worker.processOne();
   assert.equal(executedApprovalId, "approval-1");
-  assert.equal(completed?.status, "executed_after_approval");
+  assert.equal(completed?.status, "no_action");
+  assert.equal((completed?.observations as unknown[]).length, 1);
 });
