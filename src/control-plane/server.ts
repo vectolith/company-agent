@@ -85,6 +85,16 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         }
         const resource = projectMatch[2];
         const nestedId = projectMatch[3];
+        if (nestedId && !UUID.test(nestedId)) {
+          send(response, 400, { error: "Invalid task or approval ID" });
+          return;
+        }
+        if (request.method === "GET" && resource === "tasks" && nestedId) {
+          const details = await agent.tasks.getDetails(project.id, nestedId);
+          if (!details) { send(response, 404, { error: "Task not found" }); return; }
+          send(response, 200, { task: details });
+          return;
+        }
         if (request.method === "GET" && resource === "tasks" && !nestedId) {
           send(response, 200, { tasks: await agent.tasks.list(project.id, 100) });
           return;
