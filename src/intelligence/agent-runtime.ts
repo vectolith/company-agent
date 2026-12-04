@@ -2,6 +2,8 @@ import type { ContextAssembler } from "./context-assembler.js";
 import type { ExecutionPrincipal } from "../policy/authorization.js";
 import type { ToolRegistry, ToolExecutionResult } from "../execution/tool-registry.js";
 import type { ModelProvider } from "../models/provider.js";
+import { createHash } from "node:crypto";
+import type { ApprovalService } from "../policy/approval-service.js";
 
 export interface ProposedAction {
   tool: string;
@@ -43,6 +45,7 @@ export class AgentRuntime {
     private readonly model: ModelProvider,
     private readonly context: ContextAssembler,
     private readonly tools: ToolRegistry,
+    private readonly approvals: ApprovalService,
   ) {}
 
   async propose(input: {
@@ -93,19 +96,27 @@ export class AgentRuntime {
     };
   }
 
-  executeApproved(input: {
+  approvalAction(proposal: AgentProposal): string {
+    const digest = createHash("sha256").update(JSON.stringify({ tool: proposal.proposal.tool, arguments: proposal.proposal.arguments })).digest("hex");
+    return "tool-execution:" + proposal.proposal.tool + ":" + digest;
+  }
+
+  async executeApproved(input: {
     proposal: AgentProposal;
     principal: ExecutionPrincipal;
-    approvalGranted?: boolean;
+    approvalId: string;
   }): Promise<ToolExecutionResult> {
     if (input.proposal.proposal.tool === "no_action") throw new Error("No-action proposals cannot be executed");
+    const action = this.approvalAction(input.proposal);
+    const approved = await this.approvals.isApprovedForAction(input.proposal.projectId, input.approvalId, action);
+    if (!approved) throw new Error("A matching durable project-scoped approval is required");
     return this.tools.execute({
       name: input.proposal.proposal.tool,
       organizationId: input.proposal.organizationId,
       projectId: input.proposal.projectId,
       principal: input.principal,
       arguments: input.proposal.proposal.arguments,
-      approvalGranted: input.approvalGranted,
+      approvalGranted: true,
     });
   }
 }
