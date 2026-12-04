@@ -164,7 +164,7 @@ export class AgentTaskWorker {
     } catch (error) {
       if (!leaseLost) {
         const message = error instanceof Error ? error.message : "Unknown worker error";
-        this.log("task.failed_or_retrying", { taskId: task.id, projectId: task.projectId, error: message.slice(0, 240) });
+        this.log("task.failed_or_retrying", { taskId: task.id, projectId: task.projectId, error: String(redactSensitiveValue(message)).slice(0, 240) });
         await this.queue.fail(task.id, this.options.workerId, message);
       } else {
         this.log("task.lease_lost", { taskId: task.id, projectId: task.projectId });
