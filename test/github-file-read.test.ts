@@ -29,4 +29,5 @@ test("rejects traversal paths before making GitHub requests", async () => {
   registerGitHubReadTools({ registry, projects, client });
   const principal = { subjectId: "worker", projectIds: new Set(["project-1"]), capabilities: new Set(["github:read"]) };
   await assert.rejects(registry.execute({ name: "github.file.read", organizationId: "org-1", projectId: "project-1", principal, arguments: { repositoryUrl, path: "../secret.txt" } }), /schema validation/);
+  await assert.rejects(registry.execute({ name: "github.file.read", organizationId: "org-1", projectId: "project-1", principal, arguments: { repositoryUrl, path: ".env.production" } }), /schema validation/);
 });
