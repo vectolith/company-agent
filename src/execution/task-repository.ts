@@ -2,6 +2,7 @@ import type { Task, TaskStatus } from "../domain/types.js";
 
 export interface CreateTaskInput {
   projectId: string;
+  actorId?: string;
   title: string;
   description?: string;
   input?: Record<string, unknown>;
