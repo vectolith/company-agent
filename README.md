@@ -37,7 +37,7 @@ src/
   policy/       Authorization and approval workflow
   registry/     Organization and project registry
   control-plane/ Authenticated HTTP API
-  integrations/github/ Project-scoped GitHub read and approval-gated PR adapters
+  integrations/github/ Project-scoped GitHub reads, CI status and approval-gated PR adapters
   app.ts        Application service composition
   server.ts     Authenticated control-plane entrypoint
   worker.ts     Standalone durable task worker
