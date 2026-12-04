@@ -13,7 +13,7 @@ export interface AgentTaskWorkerOptions {
 function isAgentProposal(value: unknown): value is AgentProposal {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const proposal = value as Record<string, unknown>;
-  if (typeof proposal.organizationId !== "string" || typeof proposal.projectId !== "string" ||
+  if (typeof proposal.organizationId !== "string" || typeof proposal.projectId !== "string" || typeof proposal.taskId !== "string" ||
       typeof proposal.model !== "string" || typeof proposal.proposal !== "object" || proposal.proposal === null) return false;
   const action = proposal.proposal as Record<string, unknown>;
   return typeof action.tool === "string" && typeof action.reason === "string" && Object.hasOwn(action, "arguments");
@@ -47,7 +47,7 @@ export class AgentTaskWorker {
       };
 
       if (work.pendingProposal !== undefined || work.pendingApprovalId !== undefined) {
-        if (!isAgentProposal(work.pendingProposal) || !work.pendingApprovalId) {
+        if (!isAgentProposal(work.pendingProposal) || !work.pendingApprovalId || work.pendingProposal.taskId !== task.id || work.pendingProposal.projectId !== task.projectId || work.pendingProposal.organizationId !== work.organizationId) {
           throw new Error("Persisted approval proposal is incomplete or invalid");
         }
         const result = await this.runtime.executeApproved({
