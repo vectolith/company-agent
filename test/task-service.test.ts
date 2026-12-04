@@ -28,12 +28,11 @@ class MemoryTaskRepository implements TaskRepository {
   }
 }
 
-test("creates and transitions a task through its lifecycle", async () => {
+test("creates a queued task and prevents bypassing worker claims", async () => {
   const service = new TaskService(new MemoryTaskRepository());
   const created = await service.create({ projectId: "project-1", title: "Implement registry" });
   assert.equal(created.status, "queued");
-  const running = await service.transition({ projectId: "project-1", taskId: created.id, from: "queued", to: "running", actorId: "test" });
-  assert.equal(running.status, "running");
+  await assert.rejects(service.transition({ projectId: "project-1", taskId: created.id, from: "queued", to: "running", actorId: "test" }), /Only the worker queue/);
 });
 
 test("rejects blank task titles", async () => {
