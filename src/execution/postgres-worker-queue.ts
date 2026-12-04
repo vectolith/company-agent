@@ -82,7 +82,7 @@ export class PostgresWorkerQueue implements WorkerQueue {
       const result = await client.query<TaskRow>(
         `UPDATE tasks SET status = $3, output = $4::jsonb, last_error = $5,
            finished_at = now(), lease_owner = NULL, lease_expires_at = NULL, updated_at = now()
-         WHERE id = $1 AND lease_owner = $2 AND status = 'running'
+         WHERE id = $1 AND lease_owner = $2 AND status = 'running' AND lease_expires_at > now()
          RETURNING id, project_id, title, status, created_at, updated_at`,
         [taskId, workerId, status, JSON.stringify(output), error],
       );
