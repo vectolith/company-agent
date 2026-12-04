@@ -13,7 +13,7 @@ test("worker claims a durable task, plans with project scope and completes a low
   const tasks = { getExecutionInput: async () => ({ organizationId: "org-1", input: { objective: "List open issues" } }) } as never;
   let received: Record<string, unknown> | undefined;
   let planningCalls = 0;
-  const runtime = { propose: async (input: Record<string, unknown>) => { received = input; planningCalls += 1; return planningCalls === 1 ? proposal("github.issues.list") : { ...proposal("no_action"), proposal: { tool: "no_action", arguments: null, reason: "No further action required" } }; }, executeProposed: async () => ({ tool: "github.issues.list", output: [{ number: 1 }], durationMilliseconds: 5 }) } as never;
+  const runtime = { propose: async (input: Record<string, unknown>) => { received = input; planningCalls += 1; return planningCalls === 1 ? proposal("github.issues.list") : { ...proposal("no_action"), proposal: { tool: "no_action", arguments: null, reason: "No further action required" } }; }, executeProposed: async () => ({ tool: "github.issues.list", output: { token: "github_pat_12345678901234567890", aws: "AKIA1234567890ABCDEF" }, durationMilliseconds: 5 }) } as never;
   const tools = { describe: () => [{ name: "github.issues.list", capability: "github:read", risk: "low", requiresApproval: false }] } as never;
   const worker = new AgentTaskWorker(queue, tasks, runtime, tools, { request: async () => ({ id: "approval-1" }) } as never, { workerId: "worker-1", modelName: "local-model" });
   assert.equal(await worker.processOne(), true);
@@ -23,6 +23,10 @@ test("worker claims a durable task, plans with project scope and completes a low
   assert.equal(completed?.status, "completed");
   assert.equal(planningCalls, 2);
   assert.equal((completed?.observations as unknown[]).length, 1);
+  const savedOutput = JSON.stringify(completed?.observations);
+  assert.ok(savedOutput.includes("[REDACTED GITHUB TOKEN]"));
+  assert.ok(savedOutput.includes("[REDACTED AWS KEY]"));
+  assert.ok(!savedOutput.includes("github_pat_12345678901234567890"));
 });
 
 test("worker records no-action proposals without invoking a tool", async () => {
