@@ -13,7 +13,7 @@ test("worker claims a durable task, plans with project scope and completes a low
   const tasks = { getExecutionInput: async () => ({ organizationId: "org-1", input: { objective: "List open issues" } }) } as never;
   let received: Record<string, unknown> | undefined;
   const runtime = { propose: async (input: Record<string, unknown>) => { received = input; return proposal("github.issues.list"); }, executeProposed: async () => ({ tool: "github.issues.list", output: [{ number: 1 }], durationMilliseconds: 5 }) } as never;
-  const tools = { describe: () => [{ capability: "github:read" }] } as never;
+  const tools = { describe: () => [{ name: "github.issues.list", capability: "github:read", risk: "low", requiresApproval: false }] } as never;
   const worker = new AgentTaskWorker(queue, tasks, runtime, tools, { request: async () => ({ id: "approval-1" }) } as never, { workerId: "worker-1", modelName: "local-model" });
   assert.equal(await worker.processOne(), true);
   assert.equal(failed, "");
