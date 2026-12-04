@@ -38,8 +38,8 @@ test("PostgreSQL repositories preserve project isolation, leases, approvals and 
     const approval = await approvals.request({ projectId: project.id, taskId: task.id, action: "tool-execution:test:hash", reason: "integration approval", requestedBy: "integration-test" });
     const decided = await approvals.decide({ projectId: project.id, approvalId: approval.id, decision: "approved", decidedBy: "integration-operator" });
     assert.equal(decided.decision, "approved");
-    assert.equal(await approvals.isApprovedForAction(project.id, approval.id, "tool-execution:test:hash"), true);
-    assert.equal(await approvals.isApprovedForAction(project.id, approval.id, "different-action"), false);
+    assert.equal(await approvals.isApprovedForAction(project.id, task.id, approval.id, "tool-execution:test:hash"), true);
+    assert.equal(await approvals.isApprovedForAction(project.id, task.id, approval.id, "different-action"), false);
     const reclaimed = await workers.claimNext("integration-worker-2", 10_000);
     assert.equal(reclaimed?.id, task.id);
     const completed = await workers.complete(task.id, "integration-worker-2", { verified: true });
