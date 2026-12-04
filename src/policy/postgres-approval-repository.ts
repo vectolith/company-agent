@@ -44,7 +44,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       await client.query("BEGIN");
       const result = await client.query<ApprovalRow>(
         `INSERT INTO approval_requests (task_id, action, reason, requested_by)
-         SELECT id, $3, $4, $5 FROM tasks WHERE id = $2 AND project_id = $1
+         SELECT id, $3, $4, $5 FROM tasks WHERE id = $2 AND project_id = $1 AND status = 'awaiting_approval'
          RETURNING id, task_id, action, reason, requested_by, requested_at, decision, decided_by, decided_at`,
         [input.projectId, input.taskId, input.action, input.reason, input.requestedBy],
       );
@@ -73,7 +73,12 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       );
       const row = result.rows[0];
       if (!row) throw new Error("Approval not found, outside project scope, or already decided");
-      await audit(client, input.projectId, row.task_id, input.decidedBy, "approval.decided", { approvalId: row.id, decision: input.decision });
+      const taskUpdate = await client.query(
+        "UPDATE tasks SET status = $2, updated_at = now(), finished_at = CASE WHEN $2 = 'cancelled' THEN now() ELSE NULL END WHERE id = $1 AND project_id = $3 AND status = 'awaiting_approval'",
+        [row.task_id, input.decision === "approved" ? "queued" : "cancelled", input.projectId],
+      );
+      if (!taskUpdate.rowCount) throw new Error("Approval decision could not resume the task in its current state");
+      await audit(client, input.projectId, row.task_id, input.decidedBy, "approval.decided", { approvalId: row.id, decision: input.decision, taskStatus: input.decision === "approved" ? "queued" : "cancelled" });
       await client.query("COMMIT");
       return mapApproval(row);
     } catch (error) {
