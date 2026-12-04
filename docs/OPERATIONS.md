@@ -9,12 +9,13 @@ The Compose deployment is a self-hosted baseline, not a managed high-availabilit
 1. Create a private .env from .env.example.
 2. Set a unique POSTGRES_PASSWORD and a cryptographically random CONTROL_PLANE_TOKEN of at least 32 characters.
 3. Start only the database with docker compose up -d postgres.
-4. Run npm run migrate from the host using the DATABASE_URL in .env.
-5. Run ORGANIZATION_NAME="Vectolith" npm run bootstrap and copy the printed UUID into COMPANY_ORGANIZATION_ID in .env.
-6. Run docker compose up --build -d.
-7. Confirm GET http://127.0.0.1:3000/health returns HTTP 200.
-8. Pull and validate the chosen local Ollama model. Model selection, memory requirements and quality are deployment decisions; no model is pulled automatically.
-9. Verify that the GitHub token, if configured, has only read access to the intended repositories.
+4. Load the environment into your shell with set -a; source .env; set +a.
+5. Run npm run migrate from the host using DATABASE_URL.
+6. Run ORGANIZATION_NAME="Vectolith" npm run bootstrap and copy the printed UUID into COMPANY_ORGANIZATION_ID in .env.
+7. Run docker compose up --build -d.
+8. Confirm GET http://127.0.0.1:3000/health returns HTTP 200.
+9. Pull and validate the chosen local Ollama model. Model selection, memory requirements and quality are deployment decisions; no model is pulled automatically.
+10. Verify that the GitHub token, if configured, has only read access to the intended repositories.
 
 ## Backups
 
