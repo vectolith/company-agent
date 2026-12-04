@@ -76,6 +76,23 @@ export class PostgresTaskRepository implements TaskRepository {
     }
   }
 
+  async getDetails(projectId: string, taskId: string): Promise<{ task: Task; description: string; input: Record<string, unknown>; output: Record<string, unknown> | null; lastError: string | null; attempt: number } | null> {
+    const result = await this.pool.query<TaskRow & { description: string; input: Record<string, unknown>; output: Record<string, unknown> | null; last_error: string | null; attempt: number }>(
+      "SELECT id, project_id, title, status, created_at, updated_at, description, input, output, last_error, attempt FROM tasks WHERE project_id = $1 AND id = $2",
+      [projectId, taskId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      task: mapTask(row),
+      description: row.description,
+      input: row.input,
+      output: row.output,
+      lastError: row.last_error,
+      attempt: row.attempt,
+    };
+  }
+
   async getExecutionInput(projectId: string, taskId: string): Promise<{ organizationId: string; input: Record<string, unknown>; pendingProposal?: unknown; pendingApprovalId?: string } | null> {
     const result = await this.pool.query<{ organization_id: string; input: Record<string, unknown>; pending_proposal: unknown | null; pending_approval_id: string | null }>(
       "SELECT p.organization_id, t.input, t.pending_proposal, t.pending_approval_id FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.project_id = $1 AND t.id = $2",
