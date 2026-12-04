@@ -88,7 +88,10 @@ export class GitHubWriteClient {
       pullRequestCreated = true;
       return { number: pr.number, url: pr.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };
     } catch (error) {
-      if (!pullRequestCreated) {
+      const status = error instanceof Error ? /HTTP (\\d{3})/.exec(error.message)?.[1] : undefined;
+      const statusCode = status ? Number(status) : 0;
+      const safeToCompensate = statusCode >= 400 && statusCode < 500 && ![408, 409, 429].includes(statusCode);
+      if (!pullRequestCreated && safeToCompensate) {
         try { await this.request(root + "/git/refs/heads/" + encodeURIComponent(input.branch), "DELETE"); } catch { /* preserve original error; branch cleanup is best effort */ }
       }
       throw error;
