@@ -5,7 +5,7 @@ import { validateCreateProject } from "./project-repository.js";
 export class ProjectService {
   constructor(private readonly repository: ProjectRepository) {}
 
-  register(input: CreateProjectInput): Promise<Project> {
+  async register(input: CreateProjectInput): Promise<Project> {
     validateCreateProject(input);
     return this.repository.create({
       ...input,
