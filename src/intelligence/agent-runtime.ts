@@ -149,6 +149,7 @@ export class AgentRuntime {
       name: input.proposal.proposal.tool,
       organizationId: input.proposal.organizationId,
       projectId: input.proposal.projectId,
+      taskId: input.proposal.taskId,
       principal: input.principal,
       arguments: input.proposal.proposal.arguments,
     });
