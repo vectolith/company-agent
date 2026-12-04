@@ -37,8 +37,10 @@ src/
   policy/       Authorization and approval workflow
   registry/     Organization and project registry
   control-plane/ Authenticated HTTP API
-  integrations/github/ Read-only project-scoped GitHub adapters
+  integrations/github/ Project-scoped GitHub read and approval-gated PR adapters
   app.ts        Application service composition
+  server.ts     Authenticated control-plane entrypoint
+  worker.ts     Standalone durable task worker
   health.ts     Database health probe
   models/       Provider contract and local Ollama adapter
   intelligence/ Authorized context assembly
