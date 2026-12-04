@@ -23,7 +23,7 @@ test("GitHub PR tool is project-scoped and requires explicit approval", async ()
   registerGitHubWriteTools({ registry, projects, client });
   const principal = { subjectId: "worker", projectIds: new Set(["project-1"]), capabilities: new Set(["github:write"]) };
   const args = { repositoryUrl, base: "main", branch: "agent/task-1", title: "Update README", body: "Change", changes: [{ path: "README.md", content: "# New" }] };
-  const request = { name: "github.pull_request.create", organizationId: "org-1", projectId: "project-1", principal, arguments: args };
+  const request = { name: "github.pull_request.create", organizationId: "org-1", projectId: "project-1", taskId: "task-1", principal, arguments: args };
   await assert.rejects(registry.execute(request), /Explicit approval required/);
   const result = await registry.execute({ ...request, approvalGranted: true });
   assert.equal(result.output && (result.output as { number: number }).number, 9);
@@ -36,5 +36,5 @@ test("rejects unsafe file paths before calling GitHub", async () => {
   const client = new GitHubWriteClient("test-token", { fetchImplementation: async () => { throw new Error("GitHub must not be called"); } });
   registerGitHubWriteTools({ registry, projects, client });
   const principal = { subjectId: "worker", projectIds: new Set(["project-1"]), capabilities: new Set(["github:write"]) };
-  await assert.rejects(registry.execute({ name: "github.pull_request.create", organizationId: "org-1", projectId: "project-1", principal, approvalGranted: true, arguments: { repositoryUrl: "https://github.com/org/repo", base: "main", branch: "agent/task", title: "Bad path", body: "", changes: [{ path: "../secrets.txt", content: "bad" }] } }), /schema validation/);
+  await assert.rejects(registry.execute({ name: "github.pull_request.create", organizationId: "org-1", projectId: "project-1", taskId: "task-1", principal, approvalGranted: true, arguments: { repositoryUrl: "https://github.com/org/repo", base: "main", branch: "agent/task", title: "Bad path", body: "", changes: [{ path: "../secrets.txt", content: "bad" }] } }), /schema validation/);
 });
