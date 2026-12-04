@@ -35,8 +35,8 @@ test("stores and recalls organization and project memory within scope", async ()
 
 test("rejects invalid confidence", async () => {
   const service = new MemoryService(new MemoryStore());
-  assert.throws(
-    () => service.remember({ organizationId: "org-1", recordType: "fact", content: "x", confidence: 1.5 }),
+  await assert.rejects(
+    service.remember({ organizationId: "org-1", recordType: "fact", content: "x", confidence: 1.5 }),
     /between 0 and 1/,
   );
 });
