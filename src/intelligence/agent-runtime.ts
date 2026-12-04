@@ -20,6 +20,15 @@ export interface AgentProposal {
   contextTruncated: boolean;
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    return "{" + Object.keys(object).sort().map((key) => JSON.stringify(key) + ":" + canonicalJson(object[key])).join(",") + "}";
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
 function parseProposal(content: string): ProposedAction {
   if (content.length > 32_000) throw new Error("Model proposal exceeded the response limit");
   let value: unknown;
@@ -97,7 +106,7 @@ export class AgentRuntime {
   }
 
   approvalAction(proposal: AgentProposal): string {
-    const digest = createHash("sha256").update(JSON.stringify({ tool: proposal.proposal.tool, arguments: proposal.proposal.arguments })).digest("hex");
+    const digest = createHash("sha256").update(canonicalJson({ tool: proposal.proposal.tool, arguments: proposal.proposal.arguments })).digest("hex");
     return "tool-execution:" + proposal.proposal.tool + ":" + digest;
   }
 
