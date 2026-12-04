@@ -12,10 +12,11 @@ The Compose deployment is a self-hosted baseline, not a managed high-availabilit
 4. Load the environment into your shell with set -a; source .env; set +a.
 5. Run npm run migrate from the host using DATABASE_URL.
 6. Run ORGANIZATION_NAME="Vectolith" npm run bootstrap and copy the printed UUID into COMPANY_ORGANIZATION_ID in .env.
-7. Run docker compose up --build -d.
-8. Confirm GET http://127.0.0.1:3000/health returns HTTP 200.
-9. Pull and validate the chosen local Ollama model. Model selection, memory requirements and quality are deployment decisions; no model is pulled automatically.
-10. Verify that the GitHub token, if configured, has only read access to the intended repositories.
+7. Start Ollama with `docker compose up -d ollama`.
+8. Pull the selected local model with `docker compose exec ollama ollama pull "$AGENT_MODEL"`. Model selection, memory requirements and quality are deployment decisions; no model is pulled automatically.
+9. Run `docker compose up --build -d` to start the API and separate worker.
+10. Confirm GET http://127.0.0.1:3000/health returns HTTP 200.
+11. Verify that the GitHub token, if configured, has only read access to the intended repositories.
 
 ## Backups
 
@@ -53,7 +54,7 @@ A restore replaces database objects. Perform a restore rehearsal in an isolated 
 - Alert on repeated worker lease recovery, failed tasks, database connection errors and disk pressure.
 - Keep PostgreSQL storage, backup storage and Ollama model storage on persistent volumes.
 - Test host reboot recovery, database restore, model re-pull and credential rotation.
-- The current API does not expose an administrative task console or worker control endpoint. Use direct operator procedures only; do not infer that a task is running because it was accepted into the queue.
+- The API accepts tasks at `POST /v1/projects/{projectId}/tasks`, lists tasks at `GET /v1/projects/{projectId}/tasks`, and exposes pending approvals at `GET /v1/projects/{projectId}/approvals`. Approval decisions use `POST /v1/projects/{projectId}/approvals/{approvalId}` with `{"decision":"approved"}` or `{"decision":"rejected"}`. The worker currently executes registered low-risk read tools only; elevated-risk actions fail closed. Do not treat task submission as proof of successful execution.
 
 ## Release gate
 
