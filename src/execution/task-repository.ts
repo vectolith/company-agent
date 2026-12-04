@@ -8,7 +8,7 @@ export interface CreateTaskInput {
   idempotencyKey?: string;
 }
 
-export interface TaskExecutionInput { organizationId: string; input: Record<string, unknown>; }
+export interface TaskExecutionInput { organizationId: string; input: Record<string, unknown>; pendingProposal?: unknown; pendingApprovalId?: string; }
 
 export interface TaskRepository {
   getExecutionInput(projectId: string, taskId: string): Promise<TaskExecutionInput | null>;
