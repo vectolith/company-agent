@@ -8,7 +8,10 @@ export interface CreateTaskInput {
   idempotencyKey?: string;
 }
 
+export interface TaskExecutionInput { organizationId: string; input: Record<string, unknown>; }
+
 export interface TaskRepository {
+  getExecutionInput(projectId: string, taskId: string): Promise<TaskExecutionInput | null>;
   create(input: CreateTaskInput): Promise<Task>;
   getById(projectId: string, taskId: string): Promise<Task | null>;
   list(projectId: string, limit?: number): Promise<Task[]>;
