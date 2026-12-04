@@ -76,6 +76,15 @@ export class PostgresTaskRepository implements TaskRepository {
     }
   }
 
+  async getExecutionInput(projectId: string, taskId: string): Promise<{ organizationId: string; input: Record<string, unknown> } | null> {
+    const result = await this.pool.query<{ organization_id: string; input: Record<string, unknown> }>(
+      "SELECT p.organization_id, t.input FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.project_id = $1 AND t.id = $2",
+      [projectId, taskId],
+    );
+    const row = result.rows[0];
+    return row ? { organizationId: row.organization_id, input: row.input } : null;
+  }
+
   async getById(projectId: string, taskId: string): Promise<Task | null> {
     const result = await this.pool.query<TaskRow>(
       "SELECT id, project_id, title, status, created_at, updated_at FROM tasks WHERE project_id = $1 AND id = $2",
