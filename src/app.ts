@@ -19,6 +19,8 @@ import { AgentRuntime } from "./intelligence/agent-runtime.js";
 import { GitHubClient } from "./integrations/github/client.js";
 import { checkHealth, type HealthStatus } from "./health.js";
 import { registerGitHubReadTools } from "./integrations/github/project-tools.js";
+import { GitHubWriteClient } from "./integrations/github/write-client.js";
+import { registerGitHubWriteTools } from "./integrations/github/write-tools.js";
 
 export interface CompanyAgent {
   organizations: OrganizationService;
@@ -40,7 +42,9 @@ export function createCompanyAgent(pool: Pool): CompanyAgent {
   const projects = new ProjectService(new PostgresProjectRepository(pool));
   const models = { local: new OllamaProvider({ baseUrl: process.env.OLLAMA_BASE_URL }) };
   const tools = new ToolRegistry();
-  registerGitHubReadTools({ registry: tools, projects, client: new GitHubClient({ token: process.env.GITHUB_TOKEN }) });
+  const githubToken = process.env.GITHUB_TOKEN;
+  registerGitHubReadTools({ registry: tools, projects, client: new GitHubClient({ token: githubToken }) });
+  if (githubToken) registerGitHubWriteTools({ registry: tools, projects, client: new GitHubWriteClient(githubToken) });
   const approvals = new ApprovalService(new PostgresApprovalRepository(pool));
   const context = new ContextAssembler(memory, projects);
   const runtime = new AgentRuntime(models.local, context, tools, approvals);
