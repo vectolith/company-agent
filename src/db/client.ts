@@ -28,5 +28,6 @@ export function createDatabaseFromEnvironment(): Pool {
   if (!connectionString) {
     throw new Error("DATABASE_URL is not configured. Copy .env.example for local setup.");
   }
-  return createDatabase({ connectionString });
+  const ssl = process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined;
+  return createDatabase({ connectionString, ...(ssl ? { ssl } : {}) });
 }
