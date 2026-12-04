@@ -32,10 +32,10 @@ test("model proposes a tool action but execution remains approval-gated", async 
     execute: async () => { executions += 1; return { ok: true }; },
   });
   let approved = false;
-  const approvals = { isApprovedForAction: async (_projectId: string, _approvalId: string, _action: string) => approved } as never;
+  const approvals = { isApprovedForAction: async (_projectId: string, _taskId: string, _approvalId: string, _action: string) => approved } as never;
   const runtime = new AgentRuntime(model, context, tools, approvals);
   const proposal = await runtime.propose({
-    organizationId: "org-1", projectId: "project-1", principal,
+    organizationId: "org-1", projectId: "project-1", taskId: "task-1", principal,
     modelName: "local-model", objective: "Read the README",
   });
   assert.equal(executions, 0);
