@@ -12,7 +12,7 @@ The project is not ready for unattended operation until every production-readine
 - [x] Organization-wide and project-scoped memory repositories
 - [x] Approval request/decision persistence and task resumption
 - [x] Application service composition
-- [ ] Clean-checkout typecheck, test, production build and container build run
+- [ ] Clean-checkout typecheck, test, production build and container build run (latest revision must pass CI)
 - [x] PostgreSQL integration tests for isolation, leases, approvals and audit writes
 - [ ] Migration rollback/recovery tests
 
@@ -29,7 +29,8 @@ The project is not ready for unattended operation until every production-readine
 - [x] Provider-neutral model interface
 - [x] Local model adapter (Ollama-compatible)
 - [x] Context assembly with authorization-before-retrieval
-- [ ] Planning, task decomposition, verification and bounded replanning
+- [x] Single-step local-model planning and low-risk tool dispatch through durable task worker
+- [ ] Task decomposition, result verification and bounded replanning
 - [ ] Cross-project reasoning with project isolation
 - [ ] Explicit model/tool budgets and deterministic fallback behaviour
 
@@ -39,14 +40,15 @@ The project is not ready for unattended operation until every production-readine
 - [ ] Webhook signature verification, replay protection and delivery deduplication
 - [ ] Scoped GitHub write adapter for branches, commits and pull requests
 - [x] Durable approval verification bound to exact tool and argument digest
-- [ ] Human approval inbox and operator UI
+- [x] Project-scoped approval inbox and decision API
+- [ ] Operator UI
 
 ## Product interface and operations
 - [x] Authenticated read-only API with constant-time bearer token verification
 - [ ] Session model, operator roles and token rotation
 - [ ] Operator dashboard and approval inbox
 - [x] Database health endpoint and graceful shutdown
-- [ ] Backup/restore and schema upgrade procedures
+- [x] Backup/restore scripts and operational runbook (restore rehearsal still required)
 - [x] Self-hosted Docker Compose deployment baseline
 - [ ] Production reverse-proxy/TLS hardening and deployment validation
 - [ ] Security review, threat model and end-to-end acceptance suite
