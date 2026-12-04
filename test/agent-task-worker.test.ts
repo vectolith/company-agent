@@ -4,7 +4,7 @@ import { AgentTaskWorker } from "../src/execution/agent-task-worker.js";
 import type { AgentProposal } from "../src/intelligence/agent-runtime.js";
 
 function task() { return { id: "task-1", projectId: "project-1", title: "Read issues", status: "running" as const, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }; }
-function proposal(tool: string): AgentProposal { return { organizationId: "org-1", projectId: "project-1", model: "local", proposal: { tool, arguments: { repositoryUrl: "https://github.com/org/repo" }, reason: "Read project issues" }, contextRecordCount: 0, contextTruncated: false }; }
+function proposal(tool: string): AgentProposal { return { organizationId: "org-1", projectId: "project-1", taskId: "task-1", model: "local", proposal: { tool, arguments: { repositoryUrl: "https://github.com/org/repo" }, reason: "Read project issues" }, contextRecordCount: 0, contextTruncated: false }; }
 
 test("worker claims a durable task, plans with project scope and completes a low-risk tool", async () => {
   let completed: Record<string, unknown> | undefined;
