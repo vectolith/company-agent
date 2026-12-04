@@ -44,7 +44,7 @@ A restore replaces database objects. Perform a restore rehearsal in an isolated 
 
 - Never commit .env, database dumps or model caches.
 - Rotate the control-plane token by changing the secret and restarting the service; clients using the old token will be denied.
-- Use a dedicated least-privilege GitHub token limited to read access for registered repositories.
+- Use a dedicated least-privilege GitHub token limited to repository contents and pull-request permissions for registered repositories. The PR write tool is registered only when this token is configured and every PR action requires exact task-bound operator approval.
 - Set DATABASE_SSL=true when connecting to a PostgreSQL endpoint with a certificate chain trusted by the runtime.
 - Do not pass credentials in task prompts, memory records, model context or audit details.
 
@@ -54,7 +54,7 @@ A restore replaces database objects. Perform a restore rehearsal in an isolated 
 - Alert on repeated worker lease recovery, failed tasks, database connection errors and disk pressure.
 - Keep PostgreSQL storage, backup storage and Ollama model storage on persistent volumes.
 - Test host reboot recovery, database restore, model re-pull and credential rotation.
-- The API registers projects at `POST /v1/projects` with a project `name` and optional `description` and `repositoryUrls`, accepts tasks at `POST /v1/projects/{projectId}/tasks`, lists tasks at `GET /v1/projects/{projectId}/tasks`, returns execution output/error/attempt details at `GET /v1/projects/{projectId}/tasks/{taskId}`, and exposes pending approvals at `GET /v1/projects/{projectId}/approvals`. Approval decisions use `POST /v1/projects/{projectId}/approvals/{approvalId}` with `{"decision":"approved"}` or `{"decision":"rejected"}`. The worker executes registered low-risk tools and pauses elevated-risk actions for an exact task-bound approval. After approval it resumes the saved proposal, not a newly generated one. The available GitHub adapters remain read-only; no repository write tool is registered. Do not treat task submission as proof of successful execution.
+- The API registers projects at `POST /v1/projects` with a project `name` and optional `description` and `repositoryUrls`, accepts tasks at `POST /v1/projects/{projectId}/tasks`, lists tasks at `GET /v1/projects/{projectId}/tasks`, returns execution output/error/attempt details at `GET /v1/projects/{projectId}/tasks/{taskId}`, and exposes pending approvals at `GET /v1/projects/{projectId}/approvals`. Approval decisions use `POST /v1/projects/{projectId}/approvals/{approvalId}` with `{"decision":"approved"}` or `{"decision":"rejected"}`. The worker executes registered low-risk tools and pauses elevated-risk actions for an exact task-bound approval. After approval it resumes the saved proposal, not a newly generated one. GitHub reads and pull-request creation are project-scoped. The write tool is available only when `GITHUB_TOKEN` is configured; it requires an operator approval tied to the exact proposed action. Do not treat task submission as proof of successful execution.
 
 ## Release gate
 
