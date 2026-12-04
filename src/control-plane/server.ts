@@ -176,6 +176,7 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
           }
           const task = await agent.tasks.create({
             projectId,
+            actorId: "control-plane-operator",
             title: body.title.trim(),
             description: objective,
             input: { objective },
