@@ -10,7 +10,9 @@ test("control plane requires a strong configured token", () => {
 test("protects project data with constant-time bearer authentication", async () => {
   const agent = {
     health: async () => ({ status: "ok", database: "reachable", checkedAt: new Date().toISOString() }),
-    projects: { list: async () => [{ id: "project-1" }] },
+    projects: { list: async () => [{ id: "project-1" }], get: async () => ({ id: "123e4567-e89b-42d3-a456-426614174000" }) },
+    tasks: { list: async () => [], create: async (input: unknown) => ({ id: "task-1", ...input as object }) },
+    approvals: { listPending: async () => [{ id: "approval-1" }], decide: async (input: unknown) => input },
   } as unknown as CompanyAgent;
   const token = "a".repeat(48);
   const server = createControlPlaneServer(agent, { bearerToken: token, organizationId: "org-1" });
@@ -26,6 +28,17 @@ test("protects project data with constant-time bearer authentication", async () 
     assert.deepEqual(await allowed.json(), { projects: [{ id: "project-1" }] });
     const health = await fetch(base + "/health");
     assert.equal(health.status, 200);
+    const projectId = "123e4567-e89b-42d3-a456-426614174000";
+    const headers = { authorization: "Bearer " + token, "content-type": "application/json" };
+    const created = await fetch(base + "/v1/projects/" + projectId + "/tasks", { method: "POST", headers: { ...headers, "idempotency-key": "task-once" }, body: JSON.stringify({ title: "Review repository", objective: "Inspect open issues" }) });
+    assert.equal(created.status, 202);
+    assert.equal((await created.json() as { task: { id: string } }).task.id, "task-1");
+    const approvals = await fetch(base + "/v1/projects/" + projectId + "/approvals", { headers: { authorization: "Bearer " + token } });
+    assert.equal(approvals.status, 200);
+    const decision = await fetch(base + "/v1/projects/" + projectId + "/approvals/123e4567-e89b-42d3-a456-426614174001", { method: "POST", headers, body: JSON.stringify({ decision: "approved" }) });
+    assert.equal(decision.status, 200);
+    const invalid = await fetch(base + "/v1/projects/" + projectId + "/tasks", { method: "POST", headers, body: JSON.stringify({ title: "" }) });
+    assert.equal(invalid.status, 400);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
