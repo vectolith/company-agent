@@ -31,3 +31,20 @@ test("worker records no-action proposals without invoking a tool", async () => {
   await worker.processOne();
   assert.equal(completed?.status, "no_action");
 });
+
+test("worker pauses elevated-risk action and persists its exact proposal for approval", async () => {
+  let request: Record<string, unknown> | undefined;
+  let completed = false;
+  const queue = { claimNext: async () => task(), complete: async () => { completed = true; return task(); }, fail: async () => task() } as never;
+  const tasks = { getExecutionInput: async () => ({ organizationId: "org-1", input: { objective: "Modify deployment settings" } }) } as never;
+  const proposed = proposal("github.repository.write");
+  const runtime = { propose: async () => proposed, approvalAction: () => "tool-execution:github.repository.write:digest" } as never;
+  const tools = { describe: () => [{ name: "github.repository.write", capability: "github:write", risk: "high", requiresApproval: true }] } as never;
+  const approvals = { request: async (input: Record<string, unknown>) => { request = input; return { id: "approval-1" }; } } as never;
+  const worker = new AgentTaskWorker(queue, tasks, runtime, tools, approvals, { workerId: "worker-1", modelName: "local-model" });
+  await worker.processOne();
+  assert.equal(completed, false);
+  assert.equal(request?.taskId, "task-1");
+  assert.equal(request?.action, "tool-execution:github.repository.write:digest");
+  assert.deepEqual(request?.proposal, proposed);
+});
