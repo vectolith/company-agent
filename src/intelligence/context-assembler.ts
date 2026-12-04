@@ -2,6 +2,7 @@ import type { ExecutionPrincipal } from "../policy/authorization.js";
 import { authorize } from "../policy/authorization.js";
 import type { MemoryRecord } from "../memory/memory-repository.js";
 import type { MemoryService } from "../memory/memory-service.js";
+import type { ProjectService } from "../registry/project-service.js";
 
 export interface AssembledContext {
   organizationId: string;
@@ -12,7 +13,7 @@ export interface AssembledContext {
 }
 
 export class ContextAssembler {
-  constructor(private readonly memory: MemoryService) {}
+  constructor(private readonly memory: MemoryService, private readonly projects: ProjectService) {}
 
   async assemble(input: {
     organizationId: string;
@@ -28,6 +29,9 @@ export class ContextAssembler {
       requiresApproval: false,
     });
     if (!decision.allowed) throw new Error(`Context access denied: ${decision.reason}`);
+
+    const project = await this.projects.get(input.organizationId, input.projectId);
+    if (!project) throw new Error("Context access denied: project does not belong to organization");
 
     const records = await this.memory.recall({
       organizationId: input.organizationId,
