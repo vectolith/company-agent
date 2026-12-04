@@ -100,10 +100,11 @@ export class AgentTaskWorker {
           approvalId: work.pendingApprovalId,
         });
         observations.push({ tool: result.tool, output: boundObservation(result.output) });
-        this.log("task.tool_completed", { taskId: task.id, projectId: task.projectId, tool: result.tool, step: step + 1 });
+        this.log("task.approval_resumed", { taskId: task.id, projectId: task.projectId, tool: result.tool });
+        this.log("task.tool_completed", { taskId: task.id, projectId: task.projectId, tool: result.tool, step: observations.length });
         if (observations.length >= 5) {
           await this.queue.complete(task.id, this.options.workerId, { status: "step_limit_reached", observations, stepsCompleted: observations.length });
-          this.log("task.approval_resumed", { taskId: task.id, projectId: task.projectId, tool: result.tool });
+          this.log("task.completed", { taskId: task.id, projectId: task.projectId, status: "step_limit_reached", stepsCompleted: observations.length });
           return true;
         }
       }
@@ -128,6 +129,7 @@ export class AgentTaskWorker {
             observations,
             stepsCompleted: observations.length,
           });
+          this.log("task.completed", { taskId: task.id, projectId: task.projectId, status: observations.length > 0 ? "completed" : "no_action", stepsCompleted: observations.length });
           return true;
         }
         const descriptor = this.tools.describe().find((tool) => tool.name === proposal.proposal.tool);
