@@ -63,12 +63,10 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       );
       const row = result.rows[0];
       if (!row) throw new Error("Approval request insert returned no row");
-      if (input.proposal !== undefined) {
-        await client.query(
-          "UPDATE tasks SET pending_proposal = $2::jsonb, pending_approval_id = $3 WHERE id = $1 AND project_id = $4",
-          [input.taskId, JSON.stringify(input.proposal), row.id, input.projectId],
-        );
-      }
+      await client.query(
+        "UPDATE tasks SET pending_proposal = $2::jsonb, pending_approval_id = $3 WHERE id = $1 AND project_id = $4",
+        [input.taskId, input.proposal === undefined ? null : JSON.stringify(input.proposal), row.id, input.projectId],
+      );
       await audit(client, input.projectId, input.taskId, input.requestedBy, "approval.requested", { approvalId: row.id, action: input.action });
       await client.query("COMMIT");
       return mapApproval(row);
@@ -86,7 +84,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       await client.query("BEGIN");
       const result = await client.query<ApprovalRow>(
         `UPDATE approval_requests ar SET decision = $3, decided_by = $4, decided_at = now()
-         FROM tasks t WHERE ar.id = $2 AND ar.task_id = t.id AND t.project_id = $1 AND ar.decision IS NULL AND (t.pending_approval_id IS NULL OR t.pending_approval_id = ar.id)
+         FROM tasks t WHERE ar.id = $2 AND ar.task_id = t.id AND t.project_id = $1 AND ar.decision IS NULL AND t.pending_approval_id = ar.id
          RETURNING ar.id, ar.task_id, ar.action, ar.reason, ar.requested_by, ar.requested_at, ar.decision, ar.decided_by, ar.decided_at`,
         [input.projectId, input.approvalId, input.decision, input.decidedBy],
       );
