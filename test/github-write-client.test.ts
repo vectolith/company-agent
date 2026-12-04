@@ -38,3 +38,19 @@ test("deletes the newly-created branch when pull request creation fails", async 
   await assert.rejects(client.createPullRequest({ owner: "org", repository: "repo", base: "main", branch: "agent/task-2", title: "Add file", body: "", changes: [{ path: "file.txt", content: "data" }] }), /HTTP 403/);
   assert.equal(methods.at(-1), "DELETE");
 });
+
+test("returns an existing matching pull request after an uncertain retry", async () => {
+  let pullLookup = false;
+  const client = new GitHubWriteClient("test-token", { fetchImplementation: async (url) => {
+    if (String(url).includes("/git/ref/heads/main")) return Response.json({ object: { sha: "base-sha" } });
+    if (String(url).includes("/git/ref/heads/agent%2Ftask-3")) return Response.json({ object: { sha: "branch-sha" } });
+    if (String(url).includes("/pulls?")) {
+      pullLookup = true;
+      return Response.json([{ number: 77, html_url: "https://github.com/org/repo/pull/77", title: "Retry-safe PR", head: { ref: "agent/task-3" }, base: { ref: "main" } }]);
+    }
+    throw new Error("Unexpected request " + String(url));
+  } });
+  const result = await client.createPullRequest({ owner: "org", repository: "repo", base: "main", branch: "agent/task-3", title: "Retry-safe PR", body: "", changes: [{ path: "file.txt", content: "data" }] });
+  assert.equal(pullLookup, true);
+  assert.equal(result.number, 77);
+});
