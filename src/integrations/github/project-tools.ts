@@ -12,7 +12,7 @@ function validateRepositoryInput(value: unknown): value is RepositoryInput {
 export function registerGitHubReadTools(input: { registry: ToolRegistry; projects: ProjectService; client: GitHubClient }): void {
   const add = (name: string, description: string, fetchData: (owner: string, repo: string, limit: number) => Promise<unknown>) => input.registry.register({
     name, description, capability: "github:read", risk: "low", requiresApproval: false, timeoutMilliseconds: 20_000, maxOutputBytes: 128_000, validateInput: validateRepositoryInput,
-    execute: async (args, signal, context) => {
+    execute: async (args: RepositoryInput, signal, context) => {
       if (signal.aborted) throw signal.reason;
       const project = await input.projects.get(context.organizationId, context.projectId);
       if (!project || !project.repositoryUrls.includes(args.repositoryUrl)) throw new Error("Repository is not registered to this project");
