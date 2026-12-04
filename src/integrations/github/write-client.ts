@@ -16,7 +16,7 @@ export interface CreatePullRequestInput {
 
 interface GitHubRefResponse { object?: { sha?: string }; }
 interface GitHubContentResponse { sha?: string; type?: string; }
-interface GitHubPullRequestResponse { number?: number; html_url?: string; }
+interface GitHubPullRequestResponse { number?: number; html_url?: string; title?: string; head?: { ref?: string }; base?: { ref?: string }; }
 
 export class GitHubWriteClient {
   private readonly fetcher: typeof fetch;
@@ -58,7 +58,12 @@ export class GitHubWriteClient {
     const baseSha = baseRef?.object?.sha;
     if (!baseSha) throw new Error("Base branch reference returned no commit SHA");
     const existingBranch = await this.request<GitHubRefResponse>(root + "/git/ref/heads/" + encodeURIComponent(input.branch), "GET", undefined, true);
-    if (existingBranch) throw new Error("Refusing to overwrite an existing branch");
+    if (existingBranch) {
+      const existingPulls = await this.request<GitHubPullRequestResponse[]>(root + "/pulls?state=open&head=" + encodeURIComponent(input.owner + ":" + input.branch) + "&base=" + encodeURIComponent(input.base) + "&per_page=100");
+      const existingPull = existingPulls?.find((pull) => pull.head?.ref === input.branch && pull.base?.ref === input.base && pull.title === input.title && typeof pull.number === "number" && typeof pull.html_url === "string");
+      if (existingPull?.number && existingPull.html_url) return { number: existingPull.number, url: existingPull.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };
+      throw new Error("Refusing to overwrite an existing branch without a matching open pull request");
+    }
     await this.request(root + "/git/refs", "POST", { ref: "refs/heads/" + input.branch, sha: baseSha });
     let pullRequestCreated = false;
     try {
