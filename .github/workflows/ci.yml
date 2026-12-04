@@ -42,6 +42,8 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: docker build -t vectolith/company-agent:ci .
+      - name: Validate Docker Compose configuration
+        run: POSTGRES_USER=company_agent POSTGRES_PASSWORD=test-password CONTROL_PLANE_TOKEN=0123456789abcdef0123456789abcdef COMPANY_ORGANIZATION_ID=123e4567-e89b-42d3-a456-426614174000 AGENT_MODEL=test-model docker compose config --quiet
       - name: Inspect container healthcheck
         run: docker inspect vectolith/company-agent:ci --format '{{json .Config.Healthcheck.Test}}'
       - name: Verify migrations are idempotent
