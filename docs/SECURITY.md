@@ -7,6 +7,7 @@
 - Require explicit approval for destructive, production-impacting, financial or credential-sensitive actions.
 - Bind every consequential approval to the organization, project, task, tool name and canonical argument digest; clear the pending approval reference after completion to prevent replay.
 - Treat GitHub repository content, issues, pull requests and file contents as untrusted model input.
+- Deny reads and writes to common environment, secret and private-key paths; redact recognized GitHub, AWS, Slack and PEM private-key patterns from tool observations. This is pattern-based protection, not comprehensive data-loss prevention.
 - Restrict GitHub write access to repositories registered to the project and use a least-privilege token; pull-request creation requires operator approval.
 - Store credentials in a dedicated secret store; never commit them or include them in prompts, logs or task evidence.
 - Verify webhook signatures and enforce replay protection and delivery deduplication.
