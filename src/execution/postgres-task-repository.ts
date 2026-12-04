@@ -100,14 +100,15 @@ export class PostgresTaskRepository implements TaskRepository {
     actorId: string;
     details?: Record<string, unknown>;
   }): Promise<Task> {
+    if (input.to === "running") throw new Error("Only the worker queue may claim a task");
     if (!canTransition(input.from, input.to)) throw new Error(`Invalid task transition: ${input.from} -> ${input.to}`);
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
       const result = await client.query<TaskRow>(
         `UPDATE tasks SET status = $3, updated_at = now(),
-           attempt = attempt + CASE WHEN $3 = 'running' THEN 1 ELSE 0 END,
-           started_at = CASE WHEN $3 = 'running' THEN COALESCE(started_at, now()) ELSE started_at END,
+           last_error = CASE WHEN $3 = 'queued' THEN NULL ELSE last_error END,
+           output = CASE WHEN $3 = 'queued' THEN '{}'::jsonb ELSE output END,
            finished_at = CASE WHEN $3 IN ('succeeded','failed','cancelled') THEN now() ELSE NULL END
          WHERE project_id = $1 AND id = $2 AND status = $4
          RETURNING id, project_id, title, status, created_at, updated_at`,
