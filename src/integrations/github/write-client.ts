@@ -88,7 +88,7 @@ export class GitHubWriteClient {
       pullRequestCreated = true;
       return { number: pr.number, url: pr.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };
     } catch (error) {
-      const status = error instanceof Error ? /HTTP (\\d{3})/.exec(error.message)?.[1] : undefined;
+      const status = error instanceof Error ? /HTTP (\d{3})/.exec(error.message)?.[1] : undefined;
       const statusCode = status ? Number(status) : 0;
       const safeToCompensate = statusCode >= 400 && statusCode < 500 && ![408, 409, 429].includes(statusCode);
       if (!pullRequestCreated && safeToCompensate) {
