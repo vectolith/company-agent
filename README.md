@@ -2,7 +2,7 @@
 
 A standalone, persistent company intelligence and execution platform. One agent identity operates across independently governed project contexts, combining shared organizational knowledge with project-scoped permissions.
 
-**Current status: core foundation under active implementation.** Organization and project registry, PostgreSQL persistence, scoped memory, durable task transitions, approval records and audit writes have been implemented. The platform is not yet ready for unattended autonomous operation.
+**Current status: core foundation under active implementation.** Organization and project registry, PostgreSQL persistence, scoped memory, durable task transitions, approval records, audit writes, worker leases, local Ollama inference adapter, authorization-first context assembly and a bounded policy-enforced tool registry have been implemented. The platform is not yet ready for unattended autonomous operation.
 
 ## Design principles
 
@@ -32,12 +32,14 @@ A standalone, persistent company intelligence and execution platform. One agent 
 src/
   db/           PostgreSQL connection
   domain/       Shared domain contracts
-  execution/    Task state machine and persistence
+  execution/    Task state machine, leased workers, tool registry and persistence
   memory/       Scoped memory services and persistence
   policy/       Authorization and approval workflow
   registry/     Organization and project registry
   app.ts        Application service composition
   health.ts     Database health probe
+  models/       Provider contract and local Ollama adapter
+  intelligence/ Authorized context assembly
 db/migrations/  Versioned PostgreSQL schema
 docs/           Architecture, security and roadmap
 scripts/        Operational scripts
@@ -62,6 +64,6 @@ Create an organization with `OrganizationService`, then register projects under 
 
 ## Not yet production-ready
 
-GitHub synchronization, model orchestration, a durable worker/lease system, tool adapters, authenticated API, operator UI, deployment automation and end-to-end PostgreSQL tests remain outstanding. Do not grant broad repository permissions or run unattended write operations until those controls and tests are implemented.
+The worker lease and tool-registry foundations exist, but the full agent runtime, GitHub integration, authenticated API, operator UI, deployment automation and end-to-end PostgreSQL tests remain outstanding. The tool registry is a controlled execution boundary, not yet a production sandbox. Do not grant broad repository permissions or run unattended write operations until those controls and tests are implemented.
 
 See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md) and [Roadmap](docs/ROADMAP.md).
