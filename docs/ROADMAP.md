@@ -29,7 +29,7 @@ The project is not ready for unattended operation until every production-readine
 - [x] Provider-neutral model interface
 - [x] Local model adapter (Ollama-compatible)
 - [x] Context assembly with authorization-before-retrieval
-- [x] Single-step local-model planning and low-risk tool dispatch through durable task worker
+- [x] Bounded multi-step local-model planning and tool dispatch through durable task worker
 - [ ] Task decomposition, result verification and bounded replanning
 - [ ] Cross-project reasoning with project isolation
 - [ ] Explicit model/tool budgets and deterministic fallback behaviour
