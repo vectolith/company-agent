@@ -58,6 +58,9 @@ export function registerGitHubWriteTools(input: { registry: ToolRegistry; projec
       if (!project || !project.repositoryUrls.includes(args.repositoryUrl)) {
         throw new Error("Repository is not registered to this project");
       }
+      if (!context.taskId || args.branch !== "agent/" + context.taskId) {
+        throw new Error("Agent branches must be uniquely bound to the executing task ID");
+      }
       const parsed = parseGitHubRepositoryUrl(args.repositoryUrl);
       return input.client.createPullRequest({
         owner: parsed.owner,
