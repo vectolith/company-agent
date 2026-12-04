@@ -25,9 +25,10 @@ test("GitHub PR tool is project-scoped and requires explicit approval", async ()
   const args = { repositoryUrl, base: "main", branch: "agent/task-1", title: "Update README", body: "Change", changes: [{ path: "README.md", content: "# New" }] };
   const request = { name: "github.pull_request.create", organizationId: "org-1", projectId: "project-1", taskId: "task-1", principal, arguments: args };
   await assert.rejects(registry.execute(request), /Explicit approval required/);
+  await assert.rejects(registry.execute({ ...request, taskId: "another-task", approvalGranted: true }), /uniquely bound to the executing task ID/);
   const result = await registry.execute({ ...request, approvalGranted: true });
   assert.equal(result.output && (result.output as { number: number }).number, 9);
-  assert.equal(projectLookup, 1);
+  assert.equal(projectLookup, 2);
 });
 
 test("rejects unsafe file paths before calling GitHub", async () => {
