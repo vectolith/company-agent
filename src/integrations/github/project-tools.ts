@@ -10,6 +10,7 @@ function validateRepositoryInput(value: unknown): value is RepositoryInput {
 }
 
 interface FileInput { repositoryUrl: string; path: string; ref?: string; }
+interface RefInput { repositoryUrl: string; ref: string; }
 function validateFileInput(value: unknown): value is FileInput {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const item = value as Record<string, unknown>;
@@ -17,6 +18,12 @@ function validateFileInput(value: unknown): value is FileInput {
       !item.path || item.path.length > 240 || item.path.startsWith("/") || item.path.includes("\\") ||
       item.path.split("/").some((part) => !part || part === "." || part === "..")) return false;
   return item.ref === undefined || (typeof item.ref === "string" && item.ref.length > 0 && item.ref.length <= 120 && !item.ref.includes(".."));
+}
+
+function validateRefInput(value: unknown): value is RefInput {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.repositoryUrl === "string" && typeof item.ref === "string" && item.ref.length > 0 && item.ref.length <= 120 && !item.ref.includes("..");
 }
 
 export function registerGitHubReadTools(input: { registry: ToolRegistry; projects: ProjectService; client: GitHubClient }): void {
@@ -33,6 +40,18 @@ export function registerGitHubReadTools(input: { registry: ToolRegistry; project
   add("github.repository.read", "Read metadata for a repository registered to this project", (owner, repo) => input.client.repository(owner, repo));
   add("github.issues.list", "List issues for a repository registered to this project", (owner, repo, limit) => input.client.issues(owner, repo, limit));
   add("github.pull_requests.list", "List pull requests for a repository registered to this project", (owner, repo, limit) => input.client.pullRequests(owner, repo, limit));
+  add("github.workflow_runs.list", "List recent workflow runs for a repository registered to this project", (owner, repo, limit) => input.client.workflowRuns(owner, repo, limit));
+  input.registry.register<RefInput, Awaited<ReturnType<GitHubClient["checkRuns"]>>>({
+    name: "github.check_runs.list", description: "Read check-run status for a commit or pull request head in a repository registered to this project", capability: "github:read", risk: "low", requiresApproval: false,
+    timeoutMilliseconds: 20_000, maxOutputBytes: 128_000, validateInput: validateRefInput,
+    execute: async (args, signal, context) => {
+      if (signal.aborted) throw signal.reason;
+      const project = await input.projects.get(context.organizationId, context.projectId);
+      if (!project || !project.repositoryUrls.includes(args.repositoryUrl)) throw new Error("Repository is not registered to this project");
+      const parsed = parseGitHubRepositoryUrl(args.repositoryUrl);
+      return input.client.checkRuns(parsed.owner, parsed.name, args.ref);
+    },
+  });
   input.registry.register<FileInput, Awaited<ReturnType<GitHubClient["file"]>>>({
     name: "github.file.read", description: "Read a bounded text file from a repository registered to this project", capability: "github:read", risk: "low", requiresApproval: false,
     timeoutMilliseconds: 20_000, maxOutputBytes: 128_000, validateInput: validateFileInput,
