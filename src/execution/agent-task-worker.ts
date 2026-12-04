@@ -21,11 +21,24 @@ function isAgentProposal(value: unknown): value is AgentProposal {
     Object.hasOwn(action, "arguments") && (proposal.observations === undefined || Array.isArray(proposal.observations));
 }
 
+function redactSensitiveValue(value: unknown): unknown {
+  if (typeof value === "string") return value
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
+    .replace(/\\bgithub_pat_[A-Za-z0-9_]{20,}\\b/g, "[REDACTED GITHUB TOKEN]")
+    .replace(/\\bgh[pousr]_[A-Za-z0-9_]{20,}\\b/g, "[REDACTED GITHUB TOKEN]")
+    .replace(/\\bAKIA[0-9A-Z]{16}\\b/g, "[REDACTED AWS KEY]")
+    .replace(/\\bxox[baprs]-[A-Za-z0-9-]{20,}\\b/g, "[REDACTED SLACK TOKEN]");
+  if (Array.isArray(value)) return value.map(redactSensitiveValue);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, redactSensitiveValue(item)]));
+  return value;
+}
+
 function boundObservation(output: unknown): unknown {
+  const redacted = redactSensitiveValue(output);
   let serialized: string;
-  try { serialized = JSON.stringify(output) ?? "null"; }
+  try { serialized = JSON.stringify(redacted) ?? "null"; }
   catch { return { error: "Tool output was not JSON serializable" }; }
-  if (Buffer.byteLength(serialized, "utf8") <= 16_000) return output;
+  if (Buffer.byteLength(serialized, "utf8") <= 16_000) return redacted;
   return { truncated: true, preview: serialized.slice(0, 16_000) };
 }
 
