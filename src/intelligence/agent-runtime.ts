@@ -101,6 +101,22 @@ export class AgentRuntime {
     return "tool-execution:" + proposal.proposal.tool + ":" + digest;
   }
 
+  async executeProposed(input: { proposal: AgentProposal; principal: ExecutionPrincipal }): Promise<ToolExecutionResult> {
+    if (input.proposal.proposal.tool === "no_action") throw new Error("No-action proposals cannot be executed");
+    const descriptor = this.tools.describe().find((tool) => tool.name === input.proposal.proposal.tool);
+    if (!descriptor) throw new Error("Proposed tool is not registered");
+    if (descriptor.requiresApproval || descriptor.risk === "high" || descriptor.risk === "critical") {
+      throw new Error("Tool requires an approval workflow; autonomous worker execution is blocked");
+    }
+    return this.tools.execute({
+      name: input.proposal.proposal.tool,
+      organizationId: input.proposal.organizationId,
+      projectId: input.proposal.projectId,
+      principal: input.principal,
+      arguments: input.proposal.proposal.arguments,
+    });
+  }
+
   async executeApproved(input: {
     proposal: AgentProposal;
     principal: ExecutionPrincipal;
