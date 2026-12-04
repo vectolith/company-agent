@@ -7,6 +7,11 @@ export class ApprovalService {
     if (![input.projectId, input.taskId, input.action, input.reason, input.requestedBy].every((value) => value.trim())) {
       throw new Error("Project, task, action, reason and requester are required");
     }
+    if (input.proposal !== undefined) {
+      let serialized: string;
+      try { serialized = JSON.stringify(input.proposal); } catch { throw new Error("Approval proposal must be JSON-serializable"); }
+      if (!serialized || serialized.length > 64_000) throw new Error("Approval proposal exceeds the 64 KiB limit");
+    }
     return this.repository.request(input);
   }
 
