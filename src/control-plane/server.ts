@@ -147,8 +147,18 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         if (request.method === "POST" && resource === "tasks" && nestedId && taskAction === "cancel") {
           const task = await agent.tasks.get(project.id, nestedId);
           if (!task) { send(response, 404, { error: "Task not found" }); return; }
+          if (task.status === "running") {
+            const cancelled = await agent.workers.cancelRunning(task.id, project.id, "control-plane-operator");
+            if (!cancelled) {
+              const current = await agent.tasks.get(project.id, nestedId);
+              send(response, 409, { error: "Task changed state before cancellation could be applied", status: current?.status ?? "missing" });
+              return;
+            }
+            send(response, 200, { task: await agent.tasks.get(project.id, nestedId), cancellation: "signalled_to_worker" });
+            return;
+          }
           if (task.status !== "queued" && task.status !== "awaiting_approval") {
-            send(response, 409, { error: task.status === "running" ? "Running tasks cannot be safely cancelled yet; worker cancellation propagation is not implemented" : "Task is not cancellable in its current state", status: task.status });
+            send(response, 409, { error: "Task is not cancellable in its current state", status: task.status });
             return;
           }
           if (task.status === "awaiting_approval") {
