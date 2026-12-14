@@ -48,6 +48,7 @@ export class ToolRegistry {
     principal: ExecutionPrincipal;
     arguments: unknown;
     approvalGranted?: boolean;
+    signal?: AbortSignal;
   }): Promise<ToolExecutionResult> {
     const tool = this.tools.get(input.name);
     if (!tool) throw new Error("Unknown tool");
@@ -60,7 +61,9 @@ export class ToolRegistry {
     }, input.approvalGranted ?? false);
     if (!decision.allowed) throw new Error(`Tool execution denied: ${decision.reason}`);
 
+    if (input.signal?.aborted) throw input.signal.reason ?? new Error("Task cancelled");
     const controller = new AbortController();
+    const signal = input.signal ? AbortSignal.any([input.signal, controller.signal]) : controller.signal;
     let timeoutHandle: ReturnType<typeof setTimeout>;
     const deadline = new Promise<never>((_, reject) => {
       timeoutHandle = setTimeout(() => {
@@ -69,9 +72,13 @@ export class ToolRegistry {
         reject(error);
       }, tool.timeoutMilliseconds);
     });
+    const cancelled = new Promise<never>((_, reject) => {
+      if (!input.signal) return;
+      input.signal.addEventListener("abort", () => reject(input.signal?.reason ?? new Error("Task cancelled")), { once: true });
+    });
     const started = Date.now();
     try {
-      const output = await Promise.race([tool.execute(input.arguments, controller.signal, { organizationId: input.organizationId, projectId: input.projectId, taskId: input.taskId, principal: input.principal }), deadline]);
+      const output = await Promise.race([tool.execute(input.arguments, signal, { organizationId: input.organizationId, projectId: input.projectId, taskId: input.taskId, principal: input.principal }), deadline, cancelled]);
       let serialized: string;
       try { serialized = JSON.stringify(output); }
       catch { throw new Error("Tool output is not JSON-serializable"); }
