@@ -52,7 +52,7 @@ test/           Automated unit and integration tests
 
 ## Local development
 
-Requirements: Node.js 22+, npm and PostgreSQL for database-backed operation. Docker Compose is provided for self-hosted operation.
+Requirements: Node.js 26+, npm and PostgreSQL for database-backed operation. Docker Compose is provided for self-hosted operation.
 
 ```bash
 npm install
