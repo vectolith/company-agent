@@ -56,6 +56,10 @@ export class AgentTaskWorker {
     if (!options.workerId.trim() || !options.modelName.trim()) throw new Error("Worker ID and model name are required");
   }
 
+  private assertActive(signal: AbortSignal): void {
+    if (signal.aborted) throw signal.reason ?? new Error("Task cancelled or worker lease lost");
+  }
+
   private log(event: string, fields: Record<string, unknown> = {}): void {
     this.options.logger?.({ timestamp: new Date().toISOString(), event, workerId: this.options.workerId, ...fields });
   }
@@ -94,7 +98,7 @@ export class AgentTaskWorker {
         }
         const savedProposal = work.pendingProposal;
         observations.push(...(savedProposal.observations ?? []).slice(-5));
-        if (leaseLost) throw new Error("Worker lease lost before approved execution");
+        this.assertActive(cancellation.signal);
         const result = await this.runtime.executeApproved({
           proposal: savedProposal,
           principal,
@@ -104,6 +108,7 @@ export class AgentTaskWorker {
         observations.push({ tool: result.tool, output: boundObservation(result.output) });
         this.log("task.approval_resumed", { taskId: task.id, projectId: task.projectId, tool: result.tool });
         this.log("task.tool_completed", { taskId: task.id, projectId: task.projectId, tool: result.tool, step: observations.length });
+        this.assertActive(cancellation.signal);
         if (observations.length >= 5) {
           await this.queue.complete(task.id, this.options.workerId, { status: "step_limit_reached", observations, stepsCompleted: observations.length });
           this.log("task.completed", { taskId: task.id, projectId: task.projectId, status: "step_limit_reached", stepsCompleted: observations.length });
@@ -112,7 +117,7 @@ export class AgentTaskWorker {
       }
 
       for (let step = observations.length; step < 5; step += 1) {
-        if (leaseLost) throw new Error("Worker lease lost; refusing further tool execution");
+        this.assertActive(cancellation.signal);
         const proposal = await this.runtime.propose({
           organizationId: work.organizationId,
           projectId: task.projectId,
@@ -123,8 +128,9 @@ export class AgentTaskWorker {
           observations,
           signal: cancellation.signal,
         });
-        if (leaseLost) throw new Error("Worker lease lost after planning; refusing tool execution");
+        this.assertActive(cancellation.signal);
         if (proposal.proposal.tool === "no_action") {
+          this.assertActive(cancellation.signal);
           await this.queue.complete(task.id, this.options.workerId, {
             status: observations.length > 0 ? "completed" : "no_action",
             reason: proposal.proposal.reason,
@@ -138,6 +144,7 @@ export class AgentTaskWorker {
         const descriptor = this.tools.describe().find((tool) => tool.name === proposal.proposal.tool);
         if (!descriptor) throw new Error("Model proposed a tool that is not registered");
         if (descriptor.requiresApproval || descriptor.risk === "high" || descriptor.risk === "critical") {
+          this.assertActive(cancellation.signal);
           await this.approvals.request({
             projectId: task.projectId,
             taskId: task.id,
@@ -146,12 +153,14 @@ export class AgentTaskWorker {
             requestedBy: principal.subjectId,
             proposal: { ...proposal, observations: observations.slice(-5) },
           });
+          this.assertActive(cancellation.signal);
           this.log("task.awaiting_approval", { taskId: task.id, projectId: task.projectId, tool: proposal.proposal.tool });
           return true;
         }
         const result = await this.runtime.executeProposed({ proposal, principal, signal: cancellation.signal });
-        if (leaseLost) throw new Error("Worker lease lost after tool execution");
+        this.assertActive(cancellation.signal);
         observations.push({ tool: result.tool, output: boundObservation(result.output) });
+        this.assertActive(cancellation.signal);
         if (step === 4) {
           await this.queue.complete(task.id, this.options.workerId, {
             status: "step_limit_reached",
