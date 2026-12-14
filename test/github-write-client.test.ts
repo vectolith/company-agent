@@ -119,3 +119,47 @@ test("refuses to treat an existing pull request with different file content as r
     title: "Exact retry", body: "", changes: [{ path: "file.txt", content: "approved" }],
   }), /differs from the approved operation/);
 });
+
+
+test("recovers an interrupted write when the existing branch exactly matches the approved changes", async () => {
+  const methods: string[] = [];
+  const client = new GitHubWriteClient("test-token", { fetchImplementation: async (url, init) => {
+    const method = init?.method ?? "GET";
+    methods.push(method);
+    if (String(url).includes("/git/ref/heads/main")) return Response.json({ object: { sha: "base-sha" } });
+    if (String(url).includes("/git/ref/heads/agent%2Ftask-recover")) return Response.json({ object: { sha: "branch-sha" } });
+    if (String(url).includes("/compare/main...agent%2Ftask-recover")) return Response.json({
+      status: "ahead", files: [{ filename: "file.txt" }],
+    });
+    if (String(url).includes("/contents/file.txt?ref=")) return Response.json({
+      type: "file", encoding: "base64", content: Buffer.from("approved", "utf8").toString("base64"),
+    });
+    if (String(url).includes("/pulls?")) return Response.json([]);
+    if (String(url).endsWith("/pulls") && method === "POST") return Response.json({
+      number: 91, html_url: "https://github.com/org/repo/pull/91",
+    }, { status: 201 });
+    throw new Error("Unexpected request " + method + " " + String(url));
+  } });
+  const result = await client.createPullRequest({
+    owner: "org", repository: "repo", base: "main", branch: "agent/task-recover",
+    title: "Recover operation", body: "Approved", changes: [{ path: "file.txt", content: "approved" }],
+  });
+  assert.equal(result.number, 91);
+  assert.equal(methods.filter((method) => method === "PUT").length, 0);
+  assert.equal(methods.filter((method) => method === "POST").length, 1);
+});
+
+test("refuses recovery when an existing branch contains extra changed files", async () => {
+  const client = new GitHubWriteClient("test-token", { fetchImplementation: async (url) => {
+    if (String(url).includes("/git/ref/heads/main")) return Response.json({ object: { sha: "base-sha" } });
+    if (String(url).includes("/git/ref/heads/agent%2Ftask-extra")) return Response.json({ object: { sha: "branch-sha" } });
+    if (String(url).includes("/compare/main...agent%2Ftask-extra")) return Response.json({
+      status: "ahead", files: [{ filename: "file.txt" }, { filename: "unexpected.txt" }],
+    });
+    throw new Error("Unexpected request " + String(url));
+  } });
+  await assert.rejects(client.createPullRequest({
+    owner: "org", repository: "repo", base: "main", branch: "agent/task-extra",
+    title: "Recover operation", body: "", changes: [{ path: "file.txt", content: "approved" }],
+  }), /file set does not match/);
+});
