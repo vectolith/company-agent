@@ -9,6 +9,7 @@ export interface ModelGenerationRequest {
   temperature?: number;
   maxOutputTokens?: number;
   contextWindow?: number;
+  signal?: AbortSignal;
 }
 
 export interface ModelGenerationResult {
