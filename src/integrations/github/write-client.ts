@@ -17,7 +17,9 @@ export interface CreatePullRequestInput {
 
 interface GitHubRefResponse { object?: { sha?: string }; }
 interface GitHubContentResponse { sha?: string; type?: string; }
-interface GitHubPullRequestResponse { number?: number; html_url?: string; title?: string; head?: { ref?: string }; base?: { ref?: string }; }
+interface GitHubPullRequestResponse { number?: number; html_url?: string; title?: string; body?: string | null; head?: { ref?: string }; base?: { ref?: string }; }
+interface GitHubPullRequestFile { filename?: string; }
+interface GitHubContentsResponse { type?: string; encoding?: string; content?: string; }
 
 export class GitHubWriteClient {
   private readonly fetcher: typeof fetch;
@@ -56,6 +58,27 @@ export class GitHubWriteClient {
     return await response.json() as T;
   }
 
+  private async verifyExistingPullRequest(root: string, pull: GitHubPullRequestResponse, input: CreatePullRequestInput): Promise<void> {
+    if (typeof pull.number !== "number" || pull.title !== input.title || (pull.body ?? "") !== input.body) {
+      throw new Error("Existing pull request metadata does not match the approved operation");
+    }
+    const files = await this.request<GitHubPullRequestFile[]>(root + "/pulls/" + pull.number + "/files?per_page=100", "GET", undefined, false, input.signal);
+    const expectedPaths = input.changes.map((change) => change.path).sort();
+    const actualPaths = (files ?? []).map((file) => file.filename).filter((name): name is string => typeof name === "string").sort();
+    if (actualPaths.length !== expectedPaths.length || actualPaths.some((path, index) => path !== expectedPaths[index])) {
+      throw new Error("Existing pull request file set does not match the approved operation");
+    }
+    for (const change of input.changes) {
+      const path = change.path.split("/").map(encodeURIComponent).join("/");
+      const file = await this.request<GitHubContentsResponse>(root + "/contents/" + path + "?ref=" + encodeURIComponent(input.branch), "GET", undefined, false, input.signal);
+      if (file?.type !== "file" || file.encoding !== "base64" || typeof file.content !== "string") {
+        throw new Error("Unable to verify existing pull request file content: " + change.path);
+      }
+      const actual = Buffer.from(file.content.replace(/\\s/g, ""), "base64").toString("utf8");
+      if (actual !== change.content) throw new Error("Existing pull request content differs from the approved operation: " + change.path);
+    }
+  }
+
   async createPullRequest(input: CreatePullRequestInput): Promise<{ number: number; url: string; branch: string; base: string; filesChanged: number }> {
     const root = "/repos/" + encodeURIComponent(input.owner) + "/" + encodeURIComponent(input.repository);
     const signal = input.signal;
@@ -66,7 +89,7 @@ export class GitHubWriteClient {
     if (existingBranch) {
       const existingPulls = await this.request<GitHubPullRequestResponse[]>(root + "/pulls?state=open&head=" + encodeURIComponent(input.owner + ":" + input.branch) + "&base=" + encodeURIComponent(input.base) + "&per_page=100", "GET", undefined, false, signal);
       const existingPull = existingPulls?.find((pull) => pull.head?.ref === input.branch && pull.base?.ref === input.base && pull.title === input.title && typeof pull.number === "number" && typeof pull.html_url === "string");
-      if (existingPull?.number && existingPull.html_url) return { number: existingPull.number, url: existingPull.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };
+      if (existingPull?.number && existingPull.html_url) {\n        await this.verifyExistingPullRequest(root, existingPull, input);\n        return { number: existingPull.number, url: existingPull.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };\n      }
       throw new Error("Refusing to overwrite an existing branch without a matching open pull request");
     }
     await this.request(root + "/git/refs", "POST", { ref: "refs/heads/" + input.branch, sha: baseSha }, false, signal);
