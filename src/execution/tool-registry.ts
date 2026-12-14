@@ -72,9 +72,11 @@ export class ToolRegistry {
         reject(error);
       }, tool.timeoutMilliseconds);
     });
+    let onAbort: (() => void) | undefined;
     const cancelled = new Promise<never>((_, reject) => {
       if (!input.signal) return;
-      input.signal.addEventListener("abort", () => reject(input.signal?.reason ?? new Error("Task cancelled")), { once: true });
+      onAbort = () => reject(input.signal?.reason ?? new Error("Task cancelled"));
+      input.signal.addEventListener("abort", onAbort, { once: true });
     });
     const started = Date.now();
     try {
@@ -88,6 +90,7 @@ export class ToolRegistry {
       return { tool: tool.name, output, durationMilliseconds: Date.now() - started };
     } finally {
       clearTimeout(timeoutHandle!);
+      if (onAbort && input.signal) input.signal.removeEventListener("abort", onAbort);
     }
   }
 }
