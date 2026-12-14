@@ -77,7 +77,7 @@ The dashboard currently supports:
 - approving or rejecting pending actions; and
 - cancelling queued or approval-waiting tasks. Running-task cancellation remains intentionally unavailable until worker cancellation propagation is implemented.
 
-The terminal client uses the same control-plane endpoints:
+The terminal client uses the same control-plane endpoints. It prints compact, readable summaries by default; append `--json` to commands that support structured output:
 
 ```bash
 export COMPANY_AGENT_URL=http://127.0.0.1:3000
