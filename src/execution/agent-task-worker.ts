@@ -65,11 +65,12 @@ export class AgentTaskWorker {
     if (!task) return false;
     this.log("task.claimed", { taskId: task.id, projectId: task.projectId });
     let leaseLost = false;
+    const cancellation = new AbortController();
     const heartbeat = setInterval(() => {
       void this.queue.heartbeat(task.id, this.options.workerId, 180_000)
-        .then((renewed) => { if (!renewed) leaseLost = true; })
-        .catch(() => { leaseLost = true; });
-    }, 30_000);
+         .then((renewed) => { if (!renewed) { leaseLost = true; cancellation.abort(new Error("Task cancelled or worker lease lost")); } })
+        .catch(() => { leaseLost = true; cancellation.abort(new Error("Worker lease heartbeat failed")); });
+    }, 2_000);
     heartbeat.unref();
 
     try {
@@ -98,6 +99,7 @@ export class AgentTaskWorker {
           proposal: savedProposal,
           principal,
           approvalId: work.pendingApprovalId,
+          signal: cancellation.signal,
         });
         observations.push({ tool: result.tool, output: boundObservation(result.output) });
         this.log("task.approval_resumed", { taskId: task.id, projectId: task.projectId, tool: result.tool });
@@ -119,6 +121,7 @@ export class AgentTaskWorker {
           modelName: this.options.modelName,
           objective,
           observations,
+          signal: cancellation.signal,
         });
         if (leaseLost) throw new Error("Worker lease lost after planning; refusing tool execution");
         if (proposal.proposal.tool === "no_action") {
@@ -146,7 +149,7 @@ export class AgentTaskWorker {
           this.log("task.awaiting_approval", { taskId: task.id, projectId: task.projectId, tool: proposal.proposal.tool });
           return true;
         }
-        const result = await this.runtime.executeProposed({ proposal, principal });
+        const result = await this.runtime.executeProposed({ proposal, principal, signal: cancellation.signal });
         if (leaseLost) throw new Error("Worker lease lost after tool execution");
         observations.push({ tool: result.tool, output: boundObservation(result.output) });
         if (step === 4) {
@@ -162,7 +165,7 @@ export class AgentTaskWorker {
       }
       return true;
     } catch (error) {
-      if (!leaseLost) {
+      if (!leaseLost && !cancellation.signal.aborted) {
         const message = error instanceof Error ? error.message : "Unknown worker error";
         this.log("task.failed_or_retrying", { taskId: task.id, projectId: task.projectId, error: String(redactSensitiveValue(message)).slice(0, 240) });
         await this.queue.fail(task.id, this.options.workerId, message);
