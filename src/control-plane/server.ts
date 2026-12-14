@@ -144,6 +144,20 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
             send(response, 409, { error: task.status === "running" ? "Running tasks cannot be safely cancelled yet; worker cancellation propagation is not implemented" : "Task is not cancellable in its current state", status: task.status });
             return;
           }
+          if (task.status === "awaiting_approval") {
+            const pending = await agent.approvals.listPending(project.id);
+            const approval = pending.find((item) => item.taskId === nestedId);
+            if (!approval) { send(response, 409, { error: "Approval-waiting task has no matching pending approval" }); return; }
+            const decision = await agent.approvals.decide({
+              projectId: project.id,
+              approvalId: approval.id,
+              decision: "rejected",
+              decidedBy: "control-plane-operator",
+            });
+            const cancelled = await agent.tasks.get(project.id, nestedId);
+            send(response, 200, { task: cancelled, approval: decision });
+            return;
+          }
           const cancelled = await agent.tasks.transition({
             projectId: project.id,
             taskId: nestedId,
