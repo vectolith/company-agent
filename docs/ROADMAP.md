@@ -46,7 +46,8 @@ The agent is a private owner-operated system for working across Vectolith projec
 
 ## Private owner interface and operations
 - [x] Private authenticated API for project registration, task submission, results, memory and approval decisions
-- [ ] Owner-facing project/task/approval dashboard
+- [x] Responsive owner dashboard served by the private control plane (automated verification pending)
+- [x] Terminal CLI for status, projects, task submission/details/cancellation and approval decisions (automated verification pending)
 - [ ] Credential rotation and revocation procedure
 - [x] Database health endpoint and graceful shutdown
 - [x] Backup/restore scripts and operational runbook (restore rehearsal still required)
