@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
 import type { CompanyAgent } from "../app.js";
 
@@ -57,6 +58,12 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
+      if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/dashboard")) {
+        const html = await readFile(new URL("../../web/index.html", import.meta.url), "utf8");
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(html), "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'" });
+        response.end(html);
+        return;
+      }
       if (request.method === "GET" && url.pathname === "/health") {
         const health = await agent.health();
         send(response, health.status === "ok" ? 200 : 503, health);
