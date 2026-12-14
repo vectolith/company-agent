@@ -34,20 +34,20 @@ function validateRefInput(value: unknown): value is RefInput {
 }
 
 export function registerGitHubReadTools(input: { registry: ToolRegistry; projects: ProjectService; client: GitHubClient }): void {
-  const add = (name: string, description: string, fetchData: (owner: string, repo: string, limit: number) => Promise<unknown>) => input.registry.register({
+  const add = (name: string, description: string, fetchData: (owner: string, repo: string, limit: number, signal: AbortSignal) => Promise<unknown>) => input.registry.register({
     name, description, capability: "github:read", risk: "low", requiresApproval: false, timeoutMilliseconds: 20_000, maxOutputBytes: 128_000, validateInput: validateRepositoryInput,
     execute: async (args: RepositoryInput, signal, context) => {
       if (signal.aborted) throw signal.reason;
       const project = await input.projects.get(context.organizationId, context.projectId);
       if (!project || !project.repositoryUrls.includes(args.repositoryUrl)) throw new Error("Repository is not registered to this project");
       const parsed = parseGitHubRepositoryUrl(args.repositoryUrl);
-      return fetchData(parsed.owner, parsed.name, args.limit ?? 30);
+      return fetchData(parsed.owner, parsed.name, args.limit ?? 30, signal);
     },
   });
-  add("github.repository.read", "Read metadata for a repository registered to this project", (owner, repo) => input.client.repository(owner, repo));
-  add("github.issues.list", "List issues for a repository registered to this project", (owner, repo, limit) => input.client.issues(owner, repo, limit));
-  add("github.pull_requests.list", "List pull requests for a repository registered to this project", (owner, repo, limit) => input.client.pullRequests(owner, repo, limit));
-  add("github.workflow_runs.list", "List recent workflow runs for a repository registered to this project", (owner, repo, limit) => input.client.workflowRuns(owner, repo, limit));
+  add("github.repository.read", "Read metadata for a repository registered to this project", (owner, repo, _limit, signal) => input.client.repository(owner, repo, signal));
+  add("github.issues.list", "List issues for a repository registered to this project", (owner, repo, limit, signal) => input.client.issues(owner, repo, limit, signal));
+  add("github.pull_requests.list", "List pull requests for a repository registered to this project", (owner, repo, limit, signal) => input.client.pullRequests(owner, repo, limit, signal));
+  add("github.workflow_runs.list", "List recent workflow runs for a repository registered to this project", (owner, repo, limit, signal) => input.client.workflowRuns(owner, repo, limit, signal));
   input.registry.register<RefInput, Awaited<ReturnType<GitHubClient["checkRuns"]>>>({
     name: "github.check_runs.list", description: "Read check-run status for a commit or pull request head in a repository registered to this project", capability: "github:read", risk: "low", requiresApproval: false,
     timeoutMilliseconds: 20_000, maxOutputBytes: 128_000, validateInput: validateRefInput,
@@ -56,7 +56,7 @@ export function registerGitHubReadTools(input: { registry: ToolRegistry; project
       const project = await input.projects.get(context.organizationId, context.projectId);
       if (!project || !project.repositoryUrls.includes(args.repositoryUrl)) throw new Error("Repository is not registered to this project");
       const parsed = parseGitHubRepositoryUrl(args.repositoryUrl);
-      return input.client.checkRuns(parsed.owner, parsed.name, args.ref);
+      return input.client.checkRuns(parsed.owner, parsed.name, args.ref, signal);
     },
   });
   input.registry.register<FileInput, Awaited<ReturnType<GitHubClient["file"]>>>({
@@ -67,7 +67,7 @@ export function registerGitHubReadTools(input: { registry: ToolRegistry; project
       const project = await input.projects.get(context.organizationId, context.projectId);
       if (!project || !project.repositoryUrls.includes(args.repositoryUrl)) throw new Error("Repository is not registered to this project");
       const parsed = parseGitHubRepositoryUrl(args.repositoryUrl);
-      return input.client.file(parsed.owner, parsed.name, args.path, args.ref ?? "HEAD");
+      return input.client.file(parsed.owner, parsed.name, args.path, args.ref ?? "HEAD", signal);
     },
   });
 }
