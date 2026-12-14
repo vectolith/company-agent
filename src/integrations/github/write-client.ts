@@ -12,6 +12,7 @@ export interface CreatePullRequestInput {
   title: string;
   body: string;
   changes: GitHubFileChange[];
+  signal?: AbortSignal;
 }
 
 interface GitHubRefResponse { object?: { sha?: string }; }
@@ -28,8 +29,11 @@ export class GitHubWriteClient {
     this.timeout = Math.max(1_000, Math.min(30_000, options.timeoutMilliseconds ?? 10_000));
   }
 
-  private async request<T>(path: string, method = "GET", body?: unknown, allowNotFound = false): Promise<T | null> {
+  private async request<T>(path: string, method = "GET", body?: unknown, allowNotFound = false, signal?: AbortSignal): Promise<T | null> {
     if (!path.startsWith("/repos/") || path.startsWith("//") || path.includes("..")) throw new Error("Invalid GitHub API path");
+    if (signal?.aborted) throw signal.reason ?? new Error("GitHub operation cancelled");
+    const timeoutSignal = AbortSignal.timeout(this.timeout);
+    const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
     const response = await this.fetcher("https://api.github.com" + path, {
       method,
       redirect: "error",
@@ -41,7 +45,7 @@ export class GitHubWriteClient {
         authorization: "Bearer " + this.token,
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(this.timeout),
+      signal: requestSignal,
     });
     if (allowNotFound && response.status === 404) return null;
     if (!response.ok) {
@@ -54,36 +58,39 @@ export class GitHubWriteClient {
 
   async createPullRequest(input: CreatePullRequestInput): Promise<{ number: number; url: string; branch: string; base: string; filesChanged: number }> {
     const root = "/repos/" + encodeURIComponent(input.owner) + "/" + encodeURIComponent(input.repository);
-    const baseRef = await this.request<GitHubRefResponse>(root + "/git/ref/heads/" + encodeURIComponent(input.base));
+    const signal = input.signal;
+    const baseRef = await this.request<GitHubRefResponse>(root + "/git/ref/heads/" + encodeURIComponent(input.base), "GET", undefined, false, signal);
     const baseSha = baseRef?.object?.sha;
     if (!baseSha) throw new Error("Base branch reference returned no commit SHA");
-    const existingBranch = await this.request<GitHubRefResponse>(root + "/git/ref/heads/" + encodeURIComponent(input.branch), "GET", undefined, true);
+    const existingBranch = await this.request<GitHubRefResponse>(root + "/git/ref/heads/" + encodeURIComponent(input.branch), "GET", undefined, true, signal);
     if (existingBranch) {
-      const existingPulls = await this.request<GitHubPullRequestResponse[]>(root + "/pulls?state=open&head=" + encodeURIComponent(input.owner + ":" + input.branch) + "&base=" + encodeURIComponent(input.base) + "&per_page=100");
+      const existingPulls = await this.request<GitHubPullRequestResponse[]>(root + "/pulls?state=open&head=" + encodeURIComponent(input.owner + ":" + input.branch) + "&base=" + encodeURIComponent(input.base) + "&per_page=100", "GET", undefined, false, signal);
       const existingPull = existingPulls?.find((pull) => pull.head?.ref === input.branch && pull.base?.ref === input.base && pull.title === input.title && typeof pull.number === "number" && typeof pull.html_url === "string");
       if (existingPull?.number && existingPull.html_url) return { number: existingPull.number, url: existingPull.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };
       throw new Error("Refusing to overwrite an existing branch without a matching open pull request");
     }
-    await this.request(root + "/git/refs", "POST", { ref: "refs/heads/" + input.branch, sha: baseSha });
+    await this.request(root + "/git/refs", "POST", { ref: "refs/heads/" + input.branch, sha: baseSha }, false, signal);
     let pullRequestCreated = false;
     try {
       for (const change of input.changes) {
+        if (signal?.aborted) throw signal.reason ?? new Error("GitHub operation cancelled");
         const contentPath = change.path.split("/").map(encodeURIComponent).join("/");
-        const existing = await this.request<GitHubContentResponse>(root + "/contents/" + contentPath + "?ref=" + encodeURIComponent(input.branch), "GET", undefined, true);
+        const existing = await this.request<GitHubContentResponse>(root + "/contents/" + contentPath + "?ref=" + encodeURIComponent(input.branch), "GET", undefined, true, signal);
         if (existing && existing.type !== "file") throw new Error("Only regular files can be updated");
         await this.request(root + "/contents/" + contentPath, "PUT", {
           message: change.message ?? "Update " + change.path,
           content: Buffer.from(change.content, "utf8").toString("base64"),
           branch: input.branch,
           ...(existing?.sha ? { sha: existing.sha } : {}),
-        });
+        }, false, signal);
       }
+      if (signal?.aborted) throw signal.reason ?? new Error("GitHub operation cancelled");
       const pr = await this.request<GitHubPullRequestResponse>(root + "/pulls", "POST", {
         title: input.title,
         body: input.body,
         head: input.branch,
         base: input.base,
-      });
+      }, false, signal);
       if (!pr?.html_url || typeof pr.number !== "number") throw new Error("GitHub did not return a pull request URL and number");
       pullRequestCreated = true;
       return { number: pr.number, url: pr.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };
@@ -91,7 +98,7 @@ export class GitHubWriteClient {
       const status = error instanceof Error ? /HTTP (\d{3})/.exec(error.message)?.[1] : undefined;
       const statusCode = status ? Number(status) : 0;
       const safeToCompensate = statusCode >= 400 && statusCode < 500 && ![408, 409, 429].includes(statusCode);
-      if (!pullRequestCreated && safeToCompensate) {
+      if (!pullRequestCreated && safeToCompensate && !signal?.aborted) {
         try { await this.request(root + "/git/refs/heads/" + encodeURIComponent(input.branch), "DELETE"); } catch { /* preserve original error; branch cleanup is best effort */ }
       }
       throw error;
