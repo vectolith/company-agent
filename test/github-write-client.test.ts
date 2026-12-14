@@ -98,3 +98,24 @@ test("propagates task cancellation to an in-flight GitHub API request", async ()
   assert.equal(calls, 2);
   assert.equal(observedSignal?.aborted, true);
 });
+
+
+test("refuses to treat an existing pull request with different file content as recovered success", async () => {
+  const client = new GitHubWriteClient("test-token", { fetchImplementation: async (url) => {
+    if (String(url).includes("/git/ref/heads/main")) return Response.json({ object: { sha: "base-sha" } });
+    if (String(url).includes("/git/ref/heads/agent%2Ftask-mismatch")) return Response.json({ object: { sha: "branch-sha" } });
+    if (String(url).includes("/pulls?")) return Response.json([{
+      number: 78, html_url: "https://github.com/org/repo/pull/78", title: "Exact retry",
+      body: "", head: { ref: "agent/task-mismatch" }, base: { ref: "main" },
+    }]);
+    if (String(url).includes("/pulls/78/files?")) return Response.json([{ filename: "file.txt" }]);
+    if (String(url).includes("/contents/file.txt?ref=")) return Response.json({
+      type: "file", encoding: "base64", content: Buffer.from("different", "utf8").toString("base64"),
+    });
+    throw new Error("Unexpected request " + String(url));
+  } });
+  await assert.rejects(client.createPullRequest({
+    owner: "org", repository: "repo", base: "main", branch: "agent/task-mismatch",
+    title: "Exact retry", body: "", changes: [{ path: "file.txt", content: "approved" }],
+  }), /differs from the approved operation/);
+});
