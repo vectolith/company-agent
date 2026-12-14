@@ -9,11 +9,12 @@ test("control plane requires a strong configured token", () => {
 
 test("protects project data with constant-time bearer authentication", async () => {
   let taskStatus = "queued";
+  const taskId = "123e4567-e89b-42d3-a456-426614174002";
   const agent = {
     health: async () => ({ status: "ok", database: "reachable", checkedAt: new Date().toISOString() }),
     projects: { list: async () => [{ id: "project-1" }], register: async (input: unknown) => ({ id: "123e4567-e89b-42d3-a456-426614174000", ...input as object }), get: async () => ({ id: "123e4567-e89b-42d3-a456-426614174000" }) },
     tasks: { list: async () => [], get: async (_projectId: string, taskId: string) => ({ id: taskId, status: taskStatus }), transition: async (input: { to: string }) => { taskStatus = input.to; return { id: "123e4567-e89b-42d3-a456-426614174002", status: taskStatus }; }, getDetails: async (_projectId: string, taskId: string) => ({ task: { id: taskId }, output: { result: "verified" } }), create: async (input: unknown) => ({ id: "task-1", ...input as object }) },
-    approvals: { listPending: async () => [{ id: "approval-1" }], decide: async (input: unknown) => input },
+    approvals: { listPending: async () => [{ id: "123e4567-e89b-42d3-a456-426614174001", taskId }], decide: async (input: { decision: string }) => { if (input.decision === "rejected") taskStatus = "cancelled"; return input; } },
     memory: { recall: async () => [{ id: "memory-1" }], remember: async (input: unknown) => ({ id: "memory-2", ...input as object }) },
   } as unknown as CompanyAgent;
   const token = "a".repeat(48);
@@ -44,10 +45,13 @@ test("protects project data with constant-time bearer authentication", async () 
     assert.equal(projectMemoryRead.status, 200);
     const created = await fetch(base + "/v1/projects/" + projectId + "/tasks", { method: "POST", headers: { ...headers, "idempotency-key": "task-once" }, body: JSON.stringify({ title: "Review repository", objective: "Inspect open issues" }) });
     assert.equal(created.status, 202);
-    const taskId = "123e4567-e89b-42d3-a456-426614174002";
     const cancelled = await fetch(base + "/v1/projects/" + projectId + "/tasks/" + taskId + "/cancel", { method: "POST", headers });
     assert.equal(cancelled.status, 200);
     assert.equal((await cancelled.json() as { task: { status: string } }).task.status, "cancelled");
+    taskStatus = "awaiting_approval";
+    const cancelledApproval = await fetch(base + "/v1/projects/" + projectId + "/tasks/" + taskId + "/cancel", { method: "POST", headers });
+    assert.equal(cancelledApproval.status, 200);
+    assert.equal((await cancelledApproval.json() as { approval: { decision: string } }).approval.decision, "rejected");
     taskStatus = "running";
     const runningCancel = await fetch(base + "/v1/projects/" + projectId + "/tasks/" + taskId + "/cancel", { method: "POST", headers });
     assert.equal(runningCancel.status, 409);
