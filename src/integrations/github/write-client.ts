@@ -87,10 +87,38 @@ export class GitHubWriteClient {
     if (!baseSha) throw new Error("Base branch reference returned no commit SHA");
     const existingBranch = await this.request<GitHubRefResponse>(root + "/git/ref/heads/" + encodeURIComponent(input.branch), "GET", undefined, true, signal);
     if (existingBranch) {
+      const comparison = await this.request<{ status?: string; files?: Array<{ filename?: string }> }>(
+        root + "/compare/" + encodeURIComponent(input.base) + "..." + encodeURIComponent(input.branch),
+        "GET", undefined, false, signal,
+      );
+      if (!comparison || !["ahead", "identical"].includes(comparison.status ?? "")) {
+        throw new Error("Existing branch cannot be proven to contain only the approved operation");
+      }
+      const expectedPaths = input.changes.map((change) => change.path).sort();
+      const actualPaths = (comparison.files ?? []).map((file) => file.filename).filter((name): name is string => typeof name === "string").sort();
+      if (actualPaths.length !== expectedPaths.length || actualPaths.some((path, index) => path !== expectedPaths[index])) {
+        throw new Error("Existing branch file set does not match the approved operation");
+      }
+      for (const change of input.changes) {
+        const contentPath = change.path.split("/").map(encodeURIComponent).join("/");
+        const file = await this.request<GitHubContentsResponse>(root + "/contents/" + contentPath + "?ref=" + encodeURIComponent(input.branch), "GET", undefined, false, signal);
+        if (file?.type !== "file" || file.encoding !== "base64" || typeof file.content !== "string") {
+          throw new Error("Unable to verify existing branch file content: " + change.path);
+        }
+        const actual = Buffer.from(file.content.replace(/\\s/g, ""), "base64").toString("utf8");
+        if (actual !== change.content) throw new Error("Existing branch content differs from the approved operation: " + change.path);
+      }
       const existingPulls = await this.request<GitHubPullRequestResponse[]>(root + "/pulls?state=open&head=" + encodeURIComponent(input.owner + ":" + input.branch) + "&base=" + encodeURIComponent(input.base) + "&per_page=100", "GET", undefined, false, signal);
-      const existingPull = existingPulls?.find((pull) => pull.head?.ref === input.branch && pull.base?.ref === input.base && pull.title === input.title && typeof pull.number === "number" && typeof pull.html_url === "string");
-      if (existingPull?.number && existingPull.html_url) {\n        await this.verifyExistingPullRequest(root, existingPull, input);\n        return { number: existingPull.number, url: existingPull.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };\n      }
-      throw new Error("Refusing to overwrite an existing branch without a matching open pull request");
+      const existingPull = existingPulls?.find((pull) => pull.head?.ref === input.branch && pull.base?.ref === input.base && typeof pull.number === "number" && typeof pull.html_url === "string");
+      if (existingPull?.number && existingPull.html_url) {
+        await this.verifyExistingPullRequest(root, existingPull, input);
+        return { number: existingPull.number, url: existingPull.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };
+      }
+      const recovered = await this.request<GitHubPullRequestResponse>(root + "/pulls", "POST", {
+        title: input.title, body: input.body, head: input.branch, base: input.base,
+      }, false, signal);
+      if (!recovered?.html_url || typeof recovered.number !== "number") throw new Error("GitHub did not return a recovered pull request URL and number");
+      return { number: recovered.number, url: recovered.html_url, branch: input.branch, base: input.base, filesChanged: input.changes.length };
     }
     await this.request(root + "/git/refs", "POST", { ref: "refs/heads/" + input.branch, sha: baseSha }, false, signal);
     let pullRequestCreated = false;
