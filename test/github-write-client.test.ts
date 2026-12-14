@@ -46,8 +46,10 @@ test("returns an existing matching pull request after an uncertain retry", async
     if (String(url).includes("/git/ref/heads/agent%2Ftask-3")) return Response.json({ object: { sha: "branch-sha" } });
     if (String(url).includes("/pulls?")) {
       pullLookup = true;
-      return Response.json([{ number: 77, html_url: "https://github.com/org/repo/pull/77", title: "Retry-safe PR", head: { ref: "agent/task-3" }, base: { ref: "main" } }]);
+      return Response.json([{ number: 77, html_url: "https://github.com/org/repo/pull/77", title: "Retry-safe PR", body: "", head: { ref: "agent/task-3" }, base: { ref: "main" } }]);
     }
+    if (String(url).includes("/pulls/77/files?")) return Response.json([{ filename: "file.txt" }]);
+    if (String(url).includes("/contents/file.txt?ref=")) return Response.json({ type: "file", encoding: "base64", content: Buffer.from("data", "utf8").toString("base64") });
     throw new Error("Unexpected request " + String(url));
   } });
   const result = await client.createPullRequest({ owner: "org", repository: "repo", base: "main", branch: "agent/task-3", title: "Retry-safe PR", body: "", changes: [{ path: "file.txt", content: "data" }] });
