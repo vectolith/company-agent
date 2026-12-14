@@ -132,11 +132,30 @@ export function createControlPlaneServer(agent: CompanyAgent, config: ControlPla
         }
         const resource = projectMatch[2];
         const nestedId = projectMatch[3];
+        const taskAction = projectMatch[4];
         if (nestedId && !UUID.test(nestedId)) {
           send(response, 400, { error: "Invalid task or approval ID" });
           return;
         }
-        if (request.method === "GET" && resource === "tasks" && nestedId) {
+        if (request.method === "POST" && resource === "tasks" && nestedId && taskAction === "cancel") {
+          const task = await agent.tasks.get(project.id, nestedId);
+          if (!task) { send(response, 404, { error: "Task not found" }); return; }
+          if (task.status !== "queued" && task.status !== "awaiting_approval") {
+            send(response, 409, { error: task.status === "running" ? "Running tasks cannot be safely cancelled yet; worker cancellation propagation is not implemented" : "Task is not cancellable in its current state", status: task.status });
+            return;
+          }
+          const cancelled = await agent.tasks.transition({
+            projectId: project.id,
+            taskId: nestedId,
+            from: task.status,
+            to: "cancelled",
+            actorId: "control-plane-operator",
+            details: { reason: "operator_requested" },
+          });
+          send(response, 200, { task: cancelled });
+          return;
+        }
+        if (request.method === "GET" && resource === "tasks" && nestedId && !taskAction) {
           const details = await agent.tasks.getDetails(project.id, nestedId);
           if (!details) { send(response, 404, { error: "Task not found" }); return; }
           send(response, 200, { task: details });
