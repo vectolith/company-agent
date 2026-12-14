@@ -85,6 +85,7 @@ export class AgentRuntime {
     modelName: string;
     objective: string;
     observations?: AgentObservation[];
+    signal?: AbortSignal;
   }): Promise<AgentProposal> {
     if (!input.objective.trim() || input.objective.length > 12_000) throw new Error("Objective must be 1–12000 characters");
     const observations = boundedObservations(input.observations ?? []);
@@ -104,6 +105,7 @@ export class AgentRuntime {
       temperature: 0,
       maxOutputTokens: 1_000,
       contextWindow: 8_192,
+      signal: input.signal,
       messages: [
         { role: "system", content: [
           "You are the planning component of a controlled company agent.",
@@ -138,7 +140,7 @@ export class AgentRuntime {
     return "tool-execution:" + proposal.proposal.tool + ":" + digest;
   }
 
-  async executeProposed(input: { proposal: AgentProposal; principal: ExecutionPrincipal }): Promise<ToolExecutionResult> {
+  async executeProposed(input: { proposal: AgentProposal; principal: ExecutionPrincipal; signal?: AbortSignal }): Promise<ToolExecutionResult> {
     if (input.proposal.proposal.tool === "no_action") throw new Error("No-action proposals cannot be executed");
     const descriptor = this.tools.describe().find((tool) => tool.name === input.proposal.proposal.tool);
     if (!descriptor) throw new Error("Proposed tool is not registered");
@@ -152,6 +154,7 @@ export class AgentRuntime {
       taskId: input.proposal.taskId,
       principal: input.principal,
       arguments: input.proposal.proposal.arguments,
+      signal: input.signal,
     });
   }
 
@@ -159,6 +162,7 @@ export class AgentRuntime {
     proposal: AgentProposal;
     principal: ExecutionPrincipal;
     approvalId: string;
+    signal?: AbortSignal;
   }): Promise<ToolExecutionResult> {
     if (input.proposal.proposal.tool === "no_action") throw new Error("No-action proposals cannot be executed");
     const action = this.approvalAction(input.proposal);
@@ -172,6 +176,7 @@ export class AgentRuntime {
       principal: input.principal,
       arguments: input.proposal.proposal.arguments,
       approvalGranted: true,
+      signal: input.signal,
     });
   }
 }
