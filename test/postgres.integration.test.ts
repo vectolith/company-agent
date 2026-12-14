@@ -74,6 +74,15 @@ test("PostgreSQL repositories preserve project isolation, leases, approvals and 
     assert.equal(secondClaim?.id, retryTask.id);
     const retryComplete = await workers.complete(retryTask.id, "retry-worker-2", { recovered: true });
     assert.equal(retryComplete.status, "succeeded");
+    const cancelTask = await tasks.create({ projectId: project.id, title: "running cancellation task", idempotencyKey: crypto.randomUUID() });
+    const cancelClaim = await workers.claimNext("cancel-worker", 10_000);
+    assert.equal(cancelClaim?.id, cancelTask.id);
+    assert.equal(await workers.cancelRunning(cancelTask.id, project.id, "integration-operator"), true);
+    assert.equal(await workers.heartbeat(cancelTask.id, "cancel-worker", 10_000), false);
+    await assert.rejects(workers.complete(cancelTask.id, "cancel-worker", { mustNotComplete: true }), /Task lease lost or task is not running/);
+    assert.equal(await workers.cancelRunning(cancelTask.id, project.id, "integration-operator"), false);
+    const cancelledRow = await pool.query("SELECT status FROM tasks WHERE id = $1", [cancelTask.id]);
+    assert.equal(cancelledRow.rows[0]?.status, "cancelled");
     const audit = await pool.query("SELECT count(*)::int AS count FROM audit_events WHERE project_id = $1", [project.id]);
     assert.ok((audit.rows[0]?.count ?? 0) >= 6);
   } finally {
