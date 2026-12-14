@@ -49,7 +49,7 @@ test("returns an existing matching pull request after an uncertain retry", async
       return Response.json([{ number: 77, html_url: "https://github.com/org/repo/pull/77", title: "Retry-safe PR", body: "", head: { ref: "agent/task-3" }, base: { ref: "main" } }]);
     }
     if (String(url).includes("/pulls/77/files?")) return Response.json([{ filename: "file.txt" }]);
-    if (String(url).includes("/contents/file.txt?ref=")) return Response.json({ type: "file", encoding: "base64", content: Buffer.from("data", "utf8").toString("base64") });
+    if (String(url).includes("/contents/file.txt?ref=")) return Response.json({ type: "file", encoding: "base64", content: Buffer.from("data", "utf8").toString("base64").replace(/.{4}/g, "content: Buffer.from("data", "utf8").toString("base64")\n") });
     throw new Error("Unexpected request " + String(url));
   } });
   const result = await client.createPullRequest({ owner: "org", repository: "repo", base: "main", branch: "agent/task-3", title: "Retry-safe PR", body: "", changes: [{ path: "file.txt", content: "data" }] });
