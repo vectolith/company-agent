@@ -5,7 +5,7 @@
   "description": "Central company intelligence and controlled execution platform",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
