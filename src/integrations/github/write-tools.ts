@@ -77,6 +77,7 @@ export function registerGitHubWriteTools(input: { registry: ToolRegistry; projec
         title: args.title,
         body: args.body,
         changes: args.changes,
+        signal,
       });
     },
   });
