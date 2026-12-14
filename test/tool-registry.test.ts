@@ -67,3 +67,33 @@ test("rejects oversized tool output", async () => {
     name: "repo.large", organizationId: "org-1", projectId: "project-a", principal, arguments: null,
   }), /output exceeded/);
 });
+
+test("aborts an in-flight tool when its task is cancelled", async () => {
+  const registry = new ToolRegistry();
+  let observedSignal: AbortSignal | undefined;
+  registry.register({
+    name: "repo.wait",
+    description: "Wait for cancellation",
+    capability: "repo:read",
+    risk: "low",
+    requiresApproval: false,
+    timeoutMilliseconds: 10_000,
+    maxOutputBytes: 1024,
+    validateInput: (value): value is null => value === null,
+    execute: async (_input, signal) => {
+      observedSignal = signal;
+      return await new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    },
+  });
+  const cancellation = new AbortController();
+  const execution = registry.execute({
+    name: "repo.wait", organizationId: "org-1", projectId: "project-a",
+    principal, arguments: null, signal: cancellation.signal,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  cancellation.abort(new Error("operator cancelled task"));
+  await assert.rejects(execution, /operator cancelled task/);
+  assert.equal(observedSignal?.aborted, true);
+});
