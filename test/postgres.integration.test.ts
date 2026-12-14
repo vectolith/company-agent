@@ -31,8 +31,9 @@ test("PostgreSQL repositories preserve project isolation, leases, approvals and 
     const recalled = await memory.retrieve({ organizationId: organization.id, projectId: project.id });
     assert.deepEqual(recalled.map((record) => record.content), ["project fact", "company policy"]);
     const task = await tasks.create({ projectId: project.id, title: "integration task", idempotencyKey: crypto.randomUUID() });
-    const duplicateTask = await tasks.create({ projectId: project.id, title: "duplicate request must reuse task", idempotencyKey: (await tasks.getDetails(project.id, task.id)) ? "integration-idempotency-" + task.id : undefined });
-    const sameTask = await tasks.create({ projectId: project.id, title: "different retry payload", idempotencyKey: "integration-idempotency-" + task.id });
+    const idempotencyKey = "integration-idempotency-" + task.id;
+    const duplicateTask = await tasks.create({ projectId: project.id, title: "duplicate request must reuse task", idempotencyKey });
+    const sameTask = await tasks.create({ projectId: project.id, title: "different retry payload", idempotencyKey });
     assert.equal(sameTask.id, duplicateTask.id);
     const claimed = await workers.claimNext("integration-worker", 10_000);
     assert.equal(claimed?.id, task.id);
