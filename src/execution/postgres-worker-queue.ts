@@ -68,6 +68,39 @@ export class PostgresWorkerQueue implements WorkerQueue {
     return result.rowCount === 1;
   }
 
+  async cancelRunning(taskId: string, projectId: string, actorId: string): Promise<boolean> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query<TaskRow>(
+        `UPDATE tasks SET status = 'cancelled', last_error = 'Cancelled by operator',
+           finished_at = now(), lease_owner = NULL, lease_expires_at = NULL,
+           heartbeat_at = NULL, updated_at = now()
+         WHERE id = $1 AND project_id = $2 AND status = 'running'
+         RETURNING id, project_id, title, status, created_at, updated_at`,
+        [taskId, projectId],
+      );
+      const row = result.rows[0];
+      if (!row) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      await client.query(
+        `INSERT INTO audit_events (organization_id, project_id, task_id, actor_id, event_type, outcome, details)
+         SELECT organization_id, $1, $2, $3, 'task.cancelled', 'succeeded', $4::jsonb
+         FROM projects WHERE id = $1`,
+        [projectId, taskId, actorId, JSON.stringify({ previousStatus: "running" })],
+      );
+      await client.query("COMMIT");
+      return true;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async complete(taskId: string, workerId: string, output: Record<string, unknown> = {}): Promise<Task> {
     return this.finish(taskId, workerId, "succeeded", output, null);
   }
