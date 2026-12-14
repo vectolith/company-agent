@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import process from "node:process";
+import { randomUUID } from "node:crypto";
 
 const base = (process.env.COMPANY_AGENT_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const token = process.env.CONTROL_PLANE_TOKEN;
@@ -64,7 +65,7 @@ try {
     if (!projectId || !objective) throw new Error("Usage: task create <project-id> <objective...>");
     const task = await request(`/v1/projects/${encodeURIComponent(projectId)}/tasks`, {
       method: "POST",
-      headers: { "idempotency-key": "cli-" + crypto.randomUUID() },
+      headers: { "idempotency-key": "cli-" + randomUUID() },
       body: JSON.stringify({ title: objective.slice(0, 240), objective }),
     });
     print(task);
