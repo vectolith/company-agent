@@ -71,3 +71,28 @@ test("preserves branch after an ambiguous network failure for safe retry", async
   await assert.rejects(client.createPullRequest({ owner: "org", repository: "repo", base: "main", branch: "agent/task-4", title: "Ambiguous result", body: "", changes: [{ path: "file.txt", content: "data" }] }), /fetch failed/);
   assert.equal(methods.includes("DELETE"), false);
 });
+
+
+test("propagates task cancellation to an in-flight GitHub API request", async () => {
+  const cancellation = new AbortController();
+  let observedSignal: AbortSignal | undefined;
+  let calls = 0;
+  const client = new GitHubWriteClient("test-token", { fetchImplementation: async (url, init) => {
+    calls += 1;
+    if (String(url).includes("/git/ref/heads/main")) return Response.json({ object: { sha: "base-sha" } });
+    observedSignal = init?.signal as AbortSignal;
+    return await new Promise<Response>((_resolve, reject) => {
+      observedSignal?.addEventListener("abort", () => reject(observedSignal?.reason), { once: true });
+    });
+  } });
+  const operation = client.createPullRequest({
+    owner: "org", repository: "repo", base: "main", branch: "agent/task-cancel",
+    title: "Cancel safely", body: "", changes: [{ path: "file.txt", content: "data" }],
+    signal: cancellation.signal,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  cancellation.abort(new Error("operator cancelled task"));
+  await assert.rejects(operation, /operator cancelled task/);
+  assert.equal(calls, 2);
+  assert.equal(observedSignal?.aborted, true);
+});
