@@ -59,3 +59,10 @@ A restore replaces database objects. Perform a restore rehearsal in an isolated 
 ## Release gate
 
 Production release still requires a threat-model review, TLS proxy configuration, tested backup restoration, secret rotation rehearsal, load/concurrency tests, worker orchestration and end-to-end acceptance of the complete task lifecycle.
+
+
+## Owner dashboard and CLI
+
+The API serves the owner dashboard at `/` and `/dashboard`. Enter the control-plane URL and owner bearer token in the connection dialog. The token is held in browser session storage only. The dashboard uses same-origin API requests and should remain on loopback or behind the trusted TLS proxy described above. Do not embed the owner token into HTML, environment-generated frontend bundles or source control.
+
+The terminal client is available through `npm run agent -- <command>`. Set `COMPANY_AGENT_URL` (default `http://127.0.0.1:3000`) and `CONTROL_PLANE_TOKEN`. Run `npm run agent -- help` for command syntax. Dashboard and CLI are API clients; neither bypasses task state transitions, project scoping or approval gates.
