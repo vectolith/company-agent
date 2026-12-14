@@ -74,7 +74,7 @@ export class GitHubWriteClient {
       if (file?.type !== "file" || file.encoding !== "base64" || typeof file.content !== "string") {
         throw new Error("Unable to verify existing pull request file content: " + change.path);
       }
-      const actual = Buffer.from(file.content.replace(/\\s/g, ""), "base64").toString("utf8");
+      const actual = Buffer.from(file.content.replace(/\s/g, ""), "base64").toString("utf8");
       if (actual !== change.content) throw new Error("Existing pull request content differs from the approved operation: " + change.path);
     }
   }
@@ -105,7 +105,7 @@ export class GitHubWriteClient {
         if (file?.type !== "file" || file.encoding !== "base64" || typeof file.content !== "string") {
           throw new Error("Unable to verify existing branch file content: " + change.path);
         }
-        const actual = Buffer.from(file.content.replace(/\\s/g, ""), "base64").toString("utf8");
+        const actual = Buffer.from(file.content.replace(/\s/g, ""), "base64").toString("utf8");
         if (actual !== change.content) throw new Error("Existing branch content differs from the approved operation: " + change.path);
       }
       const existingPulls = await this.request<GitHubPullRequestResponse[]>(root + "/pulls?state=open&head=" + encodeURIComponent(input.owner + ":" + input.branch) + "&base=" + encodeURIComponent(input.base) + "&per_page=100", "GET", undefined, false, signal);
