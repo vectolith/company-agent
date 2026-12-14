@@ -19,7 +19,8 @@ The agent is a private owner-operated system for working across Vectolith projec
 ## Runtime and execution
 - [x] Durable worker queue with leases and heartbeats
 - [x] Expired lease recovery and bounded retry counters
-- [ ] Cancellation propagation and idempotent tool execution
+- [ ] Cancellation propagation for running tools and idempotent tool execution
+- [x] Safe owner cancellation for queued and approval-waiting tasks
 - [ ] Execution evidence records and immutable audit query API
 - [x] Tool registry, input validation, hard timeouts, output limits and policy gates
 - [ ] OS-level sandbox boundaries and process isolation
