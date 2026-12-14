@@ -31,6 +31,10 @@ test("protects project data with constant-time bearer authentication", async () 
     assert.deepEqual(await allowed.json(), { projects: [{ id: "project-1" }] });
     const health = await fetch(base + "/health");
     assert.equal(health.status, 200);
+    const dashboard = await fetch(base + "/");
+    assert.equal(dashboard.status, 200);
+    assert.match(dashboard.headers.get("content-type") ?? "", /text\/html/);
+    assert.match(await dashboard.text(), /VECTOLITH.*Company Agent/);
     const headers = { authorization: "Bearer " + token, "content-type": "application/json" };
     const companyMemory = await fetch(base + "/v1/memory", { headers: { authorization: "Bearer " + token } });
     assert.equal(companyMemory.status, 200);
