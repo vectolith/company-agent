@@ -66,6 +66,34 @@ Unit tests use in-memory repositories and do not require a running database. The
 
 Register projects under the company organization. The agent discovers its working scope from these records rather than a fixed project list.
 
+## Owner interfaces
+
+The control plane serves a responsive owner dashboard at `http://127.0.0.1:3000/` (also `/dashboard`). It uses the same API, project registry, task queue and approval records as the worker. On first load, choose **Connect**, enter the control-plane URL and paste `CONTROL_PLANE_TOKEN`. The token is kept in the browser tab's session storage and is not embedded in the built assets. Keep the service on loopback or behind a trusted TLS proxy; do not expose the token or dashboard to an untrusted origin.
+
+The dashboard currently supports:
+- viewing registered projects, recent tasks and pending approvals;
+- submitting an objective as a durable task to a selected project;
+- registering a project;
+- approving or rejecting pending actions; and
+- cancelling queued or approval-waiting tasks. Running-task cancellation remains intentionally unavailable until worker cancellation propagation is implemented.
+
+The terminal client uses the same control-plane endpoints:
+
+```bash
+export COMPANY_AGENT_URL=http://127.0.0.1:3000
+export CONTROL_PLANE_TOKEN='your-owner-token'
+npm run agent -- status
+npm run agent -- projects
+npm run agent -- tasks <project-id>
+npm run agent -- task create <project-id> "Inspect the build failures and report evidence"
+npm run agent -- task show <project-id> <task-id>
+npm run agent -- approvals <project-id>
+npm run agent -- approval approve <project-id> <approval-id>
+npm run agent -- task cancel <project-id> <task-id>
+```
+
+Builds copy the dashboard asset into `dist/web`; the API serves it from the compiled application. The CLI is a thin Node.js client and does not create a separate agent runtime.
+
 ## Self-hosted operation
 
 Copy `.env.example` to `.env`, set a strong `CONTROL_PLANE_TOKEN` (at least 32 characters), `POSTGRES_PASSWORD`, `AGENT_MODEL`, and the UUID in `COMPANY_ORGANIZATION_ID`. Start Ollama with `docker compose up -d ollama`, pull the exact model tag with `docker compose exec ollama ollama pull "$AGENT_MODEL"`, then run `docker compose up --build -d`. The API is bound to `127.0.0.1:3000`; keep it private. If remote owner access is required, put a TLS-terminating reverse proxy in front of it. Migrations run before the API starts. A separate worker processes durable tasks. Keep `.env` private and back up the PostgreSQL and Ollama volumes.
