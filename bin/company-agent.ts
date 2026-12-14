@@ -27,9 +27,10 @@ Environment:
   CONTROL_PLANE_TOKEN     Owner bearer token
 `);
 };
-async function request(path, init = {}) {
+async function request(path: string, init: { method?: string; body?: string; headers?: Record<string, string> } = {}) {
   const response = await fetch(base + path, {
-    ...init,
+    method: init.method,
+    body: init.body,
     headers: {
       authorization: "Bearer " + token,
       ...(init.body ? { "content-type": "application/json" } : {}),
