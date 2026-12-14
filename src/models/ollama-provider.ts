@@ -32,7 +32,7 @@ export class OllamaProvider implements ModelProvider {
     const response = await this.fetchImplementation(`${this.baseUrl}/api/chat`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      signal: AbortSignal.timeout(this.timeoutMilliseconds),
+      signal: request.signal ? AbortSignal.any([request.signal, AbortSignal.timeout(this.timeoutMilliseconds)]) : AbortSignal.timeout(this.timeoutMilliseconds),
       body: JSON.stringify({
         model: request.model,
         messages: request.messages,
