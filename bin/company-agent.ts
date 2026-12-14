@@ -3,12 +3,12 @@ import process from "node:process";
 import { randomUUID } from "node:crypto";
 
 const base = (process.env.COMPANY_AGENT_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
+const args = process.argv.slice(2);
 const token = process.env.CONTROL_PLANE_TOKEN;
-if (!token || token.length < 32) {
+if (!["help", "--help", "-h"].includes(args[0] ?? "") && (!token || token.length < 32)) {
   process.stderr.write("Set CONTROL_PLANE_TOKEN to the owner bearer token (minimum 32 characters).\n");
   process.exit(2);
 }
-const args = process.argv.slice(2);
 const usage = () => {
   process.stdout.write(`Vectolith Company Agent CLI
 
@@ -41,7 +41,7 @@ async function request(path: string, init: { method?: string; body?: string; hea
   if (!response.ok) throw new Error(payload.error ?? `HTTP ${response.status}`);
   return payload;
 }
-function print(value) {
+function print(value: unknown) {
   process.stdout.write(JSON.stringify(value, null, 2) + "\n");
 }
 try {
