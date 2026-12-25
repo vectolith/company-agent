@@ -32,7 +32,7 @@ export class GitHubWriteClient {
   }
 
   private async request<T>(path: string, method = "GET", body?: unknown, allowNotFound = false, signal?: AbortSignal): Promise<T | null> {
-    if (!path.startsWith("/repos/") || path.startsWith("//") || path.includes("..")) throw new Error("Invalid GitHub API path");
+    if (!path.startsWith("/repos/") || path.startsWith("//") || /\/\.\.(\/|$)/.test(path)) throw new Error("Invalid GitHub API path");
     if (signal?.aborted) throw signal.reason ?? new Error("GitHub operation cancelled");
     const timeoutSignal = AbortSignal.timeout(this.timeout);
     const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;

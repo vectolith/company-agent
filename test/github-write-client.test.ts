@@ -44,12 +44,13 @@ test("returns an existing matching pull request after an uncertain retry", async
   const client = new GitHubWriteClient("test-token", { fetchImplementation: async (url) => {
     if (String(url).includes("/git/ref/heads/main")) return Response.json({ object: { sha: "base-sha" } });
     if (String(url).includes("/git/ref/heads/agent%2Ftask-3")) return Response.json({ object: { sha: "branch-sha" } });
+    if (String(url).includes("/compare/main...agent%2Ftask-3")) return Response.json({ status: "ahead", files: [{ filename: "file.txt" }] });
     if (String(url).includes("/pulls?")) {
       pullLookup = true;
       return Response.json([{ number: 77, html_url: "https://github.com/org/repo/pull/77", title: "Retry-safe PR", body: "", head: { ref: "agent/task-3" }, base: { ref: "main" } }]);
     }
     if (String(url).includes("/pulls/77/files?")) return Response.json([{ filename: "file.txt" }]);
-    if (String(url).includes("/contents/file.txt?ref=")) return Response.json({ type: "file", encoding: "base64", content: Buffer.from("data", "utf8").toString("base64").replace(/.{4}/g, "content: Buffer.from("data", "utf8").toString("base64")\n") });
+    if (String(url).includes("/contents/file.txt?ref=")) return Response.json({ type: "file", encoding: "base64", content: Buffer.from("data", "utf8").toString("base64").replace(/.{4}/g, "$&\n") });
     throw new Error("Unexpected request " + String(url));
   } });
   const result = await client.createPullRequest({ owner: "org", repository: "repo", base: "main", branch: "agent/task-3", title: "Retry-safe PR", body: "", changes: [{ path: "file.txt", content: "data" }] });
@@ -104,6 +105,7 @@ test("refuses to treat an existing pull request with different file content as r
   const client = new GitHubWriteClient("test-token", { fetchImplementation: async (url) => {
     if (String(url).includes("/git/ref/heads/main")) return Response.json({ object: { sha: "base-sha" } });
     if (String(url).includes("/git/ref/heads/agent%2Ftask-mismatch")) return Response.json({ object: { sha: "branch-sha" } });
+    if (String(url).includes("/compare/main...agent%2Ftask-mismatch")) return Response.json({ status: "ahead", files: [{ filename: "file.txt" }] });
     if (String(url).includes("/pulls?")) return Response.json([{
       number: 78, html_url: "https://github.com/org/repo/pull/78", title: "Exact retry",
       body: "", head: { ref: "agent/task-mismatch" }, base: { ref: "main" },
