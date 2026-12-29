@@ -48,6 +48,12 @@ test("PostgreSQL repositories preserve project isolation, leases, approvals and 
     assert.equal(await approvals.isApprovedForAction(project.id, task.id, approval.id, "different-action"), false);
     const completed = await workers.complete(task.id, "integration-worker-2", { verified: true });
     assert.equal(completed.status, "succeeded");
+    // The idempotency retry above intentionally creates one additional queued task.
+    // Drain it before asserting which task the global worker queue claims next.
+    const duplicateClaim = await workers.claimNext("integration-idempotency-worker", 10_000);
+    assert.equal(duplicateClaim?.id, duplicateTask.id);
+    const duplicateCompleted = await workers.complete(duplicateTask.id, "integration-idempotency-worker", { idempotent: true });
+    assert.equal(duplicateCompleted.status, "succeeded");
     const proposalTask = await tasks.create({ projectId: project.id, title: "approval proposal task", idempotencyKey: crypto.randomUUID() });
     const proposalClaim = await workers.claimNext("proposal-worker", 10_000);
     assert.equal(proposalClaim?.id, proposalTask.id);
